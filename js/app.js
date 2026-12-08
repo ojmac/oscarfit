@@ -115,19 +115,43 @@ async function getProfile() {
   return profile;
 }
 
-async function loadLibres() {
+// Elecciones de lugar por día y foco A/B alternando según las sesiones de fuerza hechas (casa o gimnasio)
+async function loadPlanState() {
   const all = await DB.getAll('settings');
-  Plan.libre = {};
-  all.filter((x) => String(x.id).startsWith('libre-')).forEach((x) => { Plan.libre[x.id.slice(6)] = x.dia; });
+  Plan.eleccion = {};
+  all.filter((x) => String(x.id).startsWith('lugar-')).forEach((x) => { Plan.eleccion[x.id.slice(6)] = x.lugar; });
+
+  const profile = Plan.profile;
+  const ses = (await DB.getAll('sessions')).filter((x) => x.tipo === 'casa' || x.tipo === 'gym');
+  const byDay = {};
+  ses.forEach((x) => { (byDay[x.date] = byDay[x.date] || []).push(x); });
+  Plan.focos = {};
+  let next = 'A';
+  const start = profile && profile.fechaInicio < todayStr() ? profile.fechaInicio : addDays(todayStr(), -7);
+  const end = addDays(todayStr(), 21);
+  for (let d = start; d <= end; d = addDays(d, 1)) {
+    const hechas = byDay[d];
+    if (hechas && hechas.length) {
+      const f = hechas[0].foco || next;
+      Plan.focos[d] = f;
+      next = f === 'A' ? 'B' : 'A';
+    } else {
+      Plan.focos[d] = next;
+    }
+  }
 }
 
-function librePickerHtml(dateStr) {
-  const rest = Plan.restDay(dateStr);
-  const monday = Plan.mondayOf(dateStr);
-  return `<div class="libre-label">Día libre del finde:</div><div class="libre-opts">` +
-    [[5, 'Viernes'], [6, 'Sábado'], [0, 'Domingo']].map(([d, n]) =>
-      `<button class="libre-opt ${rest === d ? 'active' : ''}" data-libre="${d}" data-libre-week="${monday}">${n}</button>`).join('') +
-    '</div>';
+function lugarPickerHtml(plan) {
+  if (plan.especial) return '';
+  return '<div class="lugar-opts">' + Object.entries(Plan.LUGARES).map(([k, l]) =>
+    `<button class="lugar-opt ${plan.lugar === k ? 'active' : ''}" data-lugar="${k}" data-lugar-date="${plan.date}">
+      <span class="li">${l.icon}</span><span>${l.label}</span></button>`).join('') + '</div>';
+}
+
+async function weekSessionsCount(dateStr) {
+  const mon = Plan.mondayOf(dateStr);
+  const sun = addDays(mon, 6);
+  return (await DB.getAll('sessions')).filter((x) => x.date >= mon && x.date <= sun && ['casa', 'gym', 'piscina'].includes(x.tipo)).length;
 }
 
 async function saveProfile(profile) {
@@ -184,15 +208,16 @@ async function statusForDate(date) {
   const mananaHecha = todas.some((x) => x.tipo === 'manana');
   const intake = await intakeForDate(date);
   const agua = (await byDate('water', date)).length;
-  const sesionHecha = plan.session.tipo === 'descanso' ? true : sesiones.length > 0;
+  const sesionHecha = sesiones.length > 0;
+  const cumplido = sesionHecha && (plan.session.tipo !== 'minimo' || mananaHecha);
   const alcoholOk = plan.limiteAlcohol === null ? true : intake.drinks.alcoholicas <= plan.limiteAlcohol;
   const protOk = intake.prot >= plan.prot * 0.9;
   return {
     plan, check, sesiones, mananaHecha, intake, agua,
     losartan: !!check.losartan,
-    sesionHecha, alcoholOk, protOk,
+    sesionHecha, cumplido, alcoholOk, protOk,
     tieneMedicacion: !!(Plan.profile && Plan.profile.medicacion),
-    perfecto: (!(Plan.profile && Plan.profile.medicacion) || !!check.losartan) && sesionHecha && alcoholOk
+    perfecto: (!(Plan.profile && Plan.profile.medicacion) || !!check.losartan) && cumplido && alcoholOk
   };
 }
 
@@ -233,7 +258,7 @@ async function renderHoy() {
   const items = [
     ...(st.tieneMedicacion ? [{ id: 'losartan', label: `💊 ${Plan.profile.medicacion}`, ok: st.losartan, manual: true }] : []),
     { id: 'manana', label: '☀️ Rutina mañanera (10 min)', ok: st.mananaHecha, manual: true },
-    { id: 'entreno', label: `🏋️ ${plan.session.tipo === 'descanso' ? 'Descanso' : plan.session.nombre}`, ok: st.sesionHecha && plan.session.tipo !== 'descanso', rest: plan.session.tipo === 'descanso' },
+    { id: 'entreno', label: `${Plan.LUGARES[plan.lugar] ? Plan.LUGARES[plan.lugar].icon : '🎄'} ${plan.session.nombre}`, ok: st.sesionHecha },
     { id: 'alcohol', label: `🍺 Alcohol: ${st.intake.drinks.alcoholicas} (${limTxt})`, ok: st.alcoholOk, bad: !st.alcoholOk },
     { id: 'prot', label: `🥩 Proteína ${st.intake.prot} / ${plan.prot} g`, ok: st.protOk },
     { id: 'agua', label: `💧 Agua ${st.agua} / 8 vasos`, ok: st.agua >= 8 }
@@ -247,6 +272,10 @@ async function renderHoy() {
   // Entreno
   const ses = plan.session;
   const hecho = st.sesiones.length > 0;
+  const nSem = await weekSessionsCount(today);
+  document.getElementById('hoy-lugar').innerHTML = lugarPickerHtml(plan);
+  document.getElementById('hoy-semana-sesiones').textContent = plan.especial ? '' :
+    `Esta semana: ${nSem} de ${plan.sesionesSemana} sesiones${nSem >= plan.sesionesSemana ? ' ✅ objetivo cumplido' : ''}. Hoy toca ${plan.foco === 'A' ? 'empuje y brazos' : 'tirón y piernas'} (si eliges casa o gimnasio).`;
   let resumen = `<div class="session-title">${esc(ses.nombre)}${hecho ? ' <span class="tag ok">Hecho</span>' : ''}</div>
     <div class="stat-label">${ses.duracion} min${ses.metros ? ` · ~${ses.metros} m` : ''}</div>
     <p class="session-intro">${esc(ses.intro)}</p>
@@ -256,7 +285,7 @@ async function renderHoy() {
     resumen += `<ul class="mini-list">${ejercicios.map((e) => `<li>${esc(e.n)} <span class="muted">${e.series}×${esc(e.reps)}</span></li>`).join('')}</ul>`;
   }
   document.getElementById('hoy-entreno').innerHTML = resumen;
-  document.getElementById('btn-hoy-ver-entreno').style.display = ses.tipo === 'descanso' && !ejercicios.length ? 'none' : 'block';
+  document.getElementById('btn-hoy-ver-entreno').style.display = 'block';
 
   // Menú
   document.getElementById('hoy-menu-nota').textContent = plan.phase.notaMenu +
@@ -291,7 +320,7 @@ async function renderHoy() {
     estado.textContent = n > 0 ? `Hoy tocaba sin alcohol y llevas ${n}. Mañana se vuelve al plan.` : 'Hoy toca día sin alcohol. Si apetece, 0,0.';
   } else {
     estado.className = `drink-status ${n > lim ? 'bad' : (n === lim ? 'warn' : 'ok')}`;
-    estado.textContent = n > lim ? `Te has pasado: ${n} de ${lim}.` : `${n} de ${lim} permitidas hoy.`;
+    estado.textContent = n > lim ? `Te has pasado: ${n} de ${lim}.` : `${n} de ${lim} permitidas hoy.${n >= 2 && n < lim ? ' A partir de aquí, mejor 0,0.' : ''}`;
   }
   document.getElementById('hoy-drink-buttons').innerHTML = Object.entries(Plan.DRINKS).map(([k, d]) =>
     `<button class="btn secondary drink-btn" data-drink="${k}">${d.icon}<span>${esc(d.label)}</span></button>`).join('');
@@ -304,22 +333,21 @@ async function renderHoy() {
 
   // Semana
   const week = Plan.weekPlan(today);
-  const weekStatus = [];
+  const weekDone = [];
   for (const d of week) {
-    weekStatus.push(d.date <= today ? (await sessionsForDate(d.date)).some((x) => x.tipo !== 'manana') : false);
+    weekDone.push(d.date <= today ? (await sessionsForDate(d.date)).find((x) => x.tipo !== 'manana') : null);
   }
-  document.getElementById('hoy-libre').innerHTML = librePickerHtml(today);
   document.getElementById('hoy-semana').innerHTML = week.map((d, i) => `
-    <button class="week-day ${d.date === today ? 'today' : ''} ${weekStatus[i] ? 'done' : ''}" data-goto-day="${d.date}">
+    <button class="week-day ${d.date === today ? 'today' : ''} ${weekDone[i] ? 'done' : ''}" data-goto-day="${d.date}">
       <span class="wd">${d.diaNombre.slice(0, 2)}</span>
-      <span class="wi">${typeIcon(d.session.tipo, d.especial)}</span>
+      <span class="wi">${weekDone[i] ? typeIcon(weekDone[i].tipo) : (d.date < today ? '·' : typeIcon(d.session.tipo, d.especial))}</span>
       <span class="wl">${d.limiteAlcohol === 0 ? '🚫🍺' : (d.limiteAlcohol === null ? '🎄' : `🍺≤${d.limiteAlcohol}`)}</span>
     </button>`).join('');
 }
 
 function typeIcon(tipo, especial) {
   if (especial) return '🎄';
-  return { gym: '🏋️', piscina: '🏊', caminar: '🚶', casa: '🤸', descanso: '😴' }[tipo] || '•';
+  return { gym: '🏋️', piscina: '🏊', caminar: '🚶', casa: '🏠', minimo: '🚶', descanso: '😴' }[tipo] || '•';
 }
 
 /* ---------------- COMIDA ---------------- */
@@ -404,14 +432,14 @@ async function renderEntreno() {
   const today = todayStr();
   if (!entrenoDate) entrenoDate = today;
   const week = Plan.weekPlan(entrenoDate);
-  document.getElementById('entreno-libre').innerHTML = librePickerHtml(entrenoDate);
   document.getElementById('entreno-dias').innerHTML = week.map((d) => `
     <button class="day-chip ${d.date === entrenoDate ? 'active' : ''} ${d.date === today ? 'today' : ''}" data-entreno-dia="${d.date}">
-      <span>${d.diaNombre.slice(0, 2)} ${parseLocalDate(d.date).getDate()}</span><span>${typeIcon(d.session.tipo, d.especial)}</span>
+      <span>${d.diaNombre.slice(0, 2)} ${parseLocalDate(d.date).getDate()}</span><span>${d.especial ? '🎄' : Plan.LUGARES[d.lugar].icon}</span>
     </button>`).join('');
 
   const plan = Plan.dayPlan(entrenoDate);
   const ses = plan.session;
+  document.getElementById('entreno-lugar').innerHTML = lugarPickerHtml(plan);
   const progress = await getExerciseProgress(entrenoDate);
   const done = new Set(progress.done);
 
@@ -439,7 +467,7 @@ async function renderEntreno() {
   // Completar
   const card = document.getElementById('entreno-completar-card');
   const futuro = entrenoDate > today;
-  card.style.display = ses.tipo === 'descanso' || futuro ? 'none' : 'block';
+  card.style.display = futuro ? 'none' : 'block';
   document.getElementById('entreno-metros-wrap').style.display = ses.tipo === 'piscina' ? 'block' : 'none';
   document.getElementById('input-ses-metros').value = ses.metros || '';
   document.getElementById('input-ses-min').value = ses.duracion || '';
@@ -523,7 +551,7 @@ async function renderProgreso() {
     const drinks = await drinksForDate(d);
     if (drinks.alcoholicas === 0 && (i > 0 ? await hasAnyRecord(d) : true)) sinAlc++;
     if ((await getChecklist(d)).losartan) losartan++;
-    sesiones += (await sessionsForDate(d)).filter((x) => x.tipo !== 'manana').length;
+    sesiones += (await sessionsForDate(d)).filter((x) => ['casa', 'gym', 'piscina'].includes(x.tipo)).length;
   }
   document.getElementById('prog-sinalcohol').textContent = `${sinAlc}/7`;
   const med = Plan.profile.medicacion;
@@ -673,15 +701,14 @@ function wireEvents() {
 
   // --- Delegación de clics ---
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-check],[data-plan-meal],[data-drink],[data-del-drink],[data-del-meal],[data-goto-day],[data-entreno-dia],[data-libre]');
+    const t = e.target.closest('[data-check],[data-plan-meal],[data-drink],[data-del-drink],[data-del-meal],[data-goto-day],[data-entreno-dia],[data-lugar]');
     if (!t) return;
     const today = todayStr();
 
-    if (t.dataset.libre !== undefined) {
-      const week = t.dataset.libreWeek;
-      await DB.put('settings', { id: `libre-${week}`, dia: Number(t.dataset.libre) });
-      await loadLibres();
-      showToast(`Día libre: ${t.textContent}. El plan del finde se recoloca.`);
+    if (t.dataset.lugar) {
+      const date = t.dataset.lugarDate;
+      await DB.put('settings', { id: `lugar-${date}`, lugar: t.dataset.lugar });
+      await loadPlanState();
       if (Router.current === 'entreno') await renderEntreno(); else await renderHoy();
       return;
     }
@@ -869,6 +896,8 @@ function wireEvents() {
     const rec = {
       date: entrenoDate,
       sessionId: plan.sessionId,
+      foco: plan.foco,
+      lugar: plan.lugar,
       nombre: ses.nombre,
       tipo: ses.tipo,
       metros: ses.tipo === 'piscina' ? metros : 0,
@@ -879,9 +908,10 @@ function wireEvents() {
       ejerciciosHechos: (await getExerciseProgress(entrenoDate)).done.length
     };
     await DB.add('sessions', rec);
+    await loadPlanState();
     if (rec.metros) await DB.add('swimWorkouts', { date: entrenoDate, metros: rec.metros, tipo: 'plan' });
     ['input-ses-rpe', 'input-ses-hombro', 'input-ses-nota'].forEach((id) => { document.getElementById(id).value = ''; });
-    await Gamification.addXP(Gamification.rules.SESION_PLAN + (rec.metros ? Math.round(rec.metros / 1000 * Gamification.rules.KM_NADADO) : 0), 'Sesión');
+    await Gamification.addXP((rec.tipo === 'minimo' ? 40 : Gamification.rules.SESION_PLAN) + (rec.metros ? Math.round(rec.metros / 1000 * Gamification.rules.KM_NADADO) : 0), 'Sesión');
     showToast('💪 Sesión registrada');
     if (rec.hombro !== null && rec.hombro >= 4) showToast('Hombro a ' + rec.hombro + '/10: la próxima, más braza y espalda');
     await renderEntreno();
@@ -1034,7 +1064,7 @@ function wireEvents() {
     if (!file) return showToast('Selecciona un archivo primero');
     try {
       await DB.importAll(JSON.parse(await file.text()));
-      await loadLibres();
+      await loadPlanState();
       showToast('Datos importados');
       if (await getProfile()) finishOnboarding(); else startOnboarding();
     } catch {
@@ -1102,7 +1132,7 @@ async function refreshAll() {
 
 document.addEventListener('DOMContentLoaded', async () => {
   const profile = await getProfile();
-  await loadLibres();
+  await loadPlanState();
   wireEvents();
   if (!profile) document.body.classList.add('onboarding');
   Router.init();

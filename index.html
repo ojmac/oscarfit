@@ -69,7 +69,9 @@
       </div>
 
       <div class="card">
-        <h3>Entreno de hoy</h3>
+        <h3>Entreno de hoy · elige dónde</h3>
+        <div id="hoy-lugar"></div>
+        <div class="stat-label" id="hoy-semana-sesiones" style="margin:8px 0;"></div>
         <div class="session-summary" id="hoy-entreno"></div>
         <button class="btn" id="btn-hoy-ver-entreno" style="width:100%;margin-top:10px;">Ver entreno completo</button>
       </div>
@@ -101,7 +103,6 @@
       <div class="card">
         <h3>Esta semana</h3>
         <div class="week-strip" id="hoy-semana"></div>
-        <div class="libre-picker" id="hoy-libre"></div>
       </div>
     </section>
 
@@ -132,6 +133,7 @@
           <option>Merienda</option>
           <option>Cena</option>
           <option>Tapas / picoteo</option>
+          <option>Comida especial / exceso</option>
         </select>
         <label for="input-meal-desc">¿Qué has comido?</label>
         <input type="text" id="input-meal-desc" placeholder="Ej. Lentejas con verduras y ensalada">
@@ -184,7 +186,7 @@
 
       <div class="card">
         <div class="day-picker" id="entreno-dias"></div>
-        <div class="libre-picker" id="entreno-libre"></div>
+        <div id="entreno-lugar" style="margin-top:10px;"></div>
       </div>
 
       <div class="card">

@@ -292,6 +292,21 @@ const SESSIONS = {
     tension: true,
     aviso: ''
   },
+  minimo: {
+    nombre: 'Día mínimo: 20 min andando',
+    tipo: 'minimo',
+    duracion: 20,
+    intro: 'Hoy no hay sesión, pero no se rompe la cadena: rutina mañanera + 20 minutos andando y el día cuenta como cumplido.',
+    bloques: [
+      {
+        titulo: 'Mínimo del día',
+        ejercicios: [
+          { n: 'Caminar a buen paso', series: 1, reps: '20 min', desc: '—', nota: 'Con el perro cuenta' }
+        ]
+      }
+    ],
+    aviso: ''
+  },
   caminar40: {
     nombre: 'Caminar 40 min',
     tipo: 'caminar',
@@ -327,10 +342,10 @@ const SESSIONS = {
     aviso: ''
   },
   caminarFiesta: {
-    nombre: 'Día especial · Caminata por la mañana',
+    nombre: 'Día especial · Caminata y a disfrutar',
     tipo: 'caminar',
     duracion: 45,
-    intro: 'Hoy toca disfrutar. 45 minutos andando por la mañana y a la mesa sin culpa.',
+    intro: 'Día de comida especial. Si puedes, 30-45 minutos andando antes o después, y a la mesa con cabeza y sin culpa.',
     bloques: [],
     aviso: ''
   },
@@ -516,12 +531,18 @@ const PHASES = [
     nombre: 'Fase 1 · Arranque',
     desde: '2026-12-09',
     hasta: '2026-12-22',
-    objetivo: 'Crear el hábito: rutina mañanera diaria, gimnasio lunes y sábado, calistenia en casa, piscina y bajar el alcohol. Tú eliges el día libre del finde.',
+    objetivo: 'Empezar sin agobios: rutina mañanera diaria, 3 sesiones a la semana donde quieras (casa, piscina o gimnasio) y bajar el alcohol poco a poco.',
     kcal: 2300,
     prot: 140,
-    semana: { 1: 'gymA', 2: 'casaA', 3: 'piscinaSuave', 4: 'casaB' },
-    finde: { gym: 'gymA', casa: 'casaA' },
+    sesionesSemana: 3,
+    opciones: {
+      A: { casa: 'casaA', piscina: 'piscinaSuave', gym: 'gymA' },
+      B: { casa: 'casaB', piscina: 'piscinaSuave', gym: 'gymB' }
+    },
+    // Semana 1: 2 días sin alcohol (mié y jue). Desde el lunes 14: 3 días (lun, mar, mié)
     alcohol: { 1: 0, 2: 0, 3: 0, 4: 3, 5: 3, 6: 3, 0: 3 },
+    alcoholFechas: { '2026-12-10': 0 },
+    diasEspeciales: ['2026-12-18'],
     notaMenu: 'Todavía sin dieta estricta: sigue el menú como guía. El margen hasta tu objetivo es para las bebidas de los días que tocan.'
   },
   {
@@ -532,8 +553,11 @@ const PHASES = [
     objetivo: 'Disfrutar los días fuertes sin perder el hábito. Objetivo: salir de Navidad con +1 kg como mucho.',
     kcal: 2500,
     prot: 140,
-    semana: { 1: 'gymCorto', 2: 'casaA', 3: 'piscinaSuave', 4: 'casaB' },
-    finde: { gym: 'gymCorto', casa: 'caminar60' },
+    sesionesSemana: 2,
+    opciones: {
+      A: { casa: 'casaA', piscina: 'piscinaSuave', gym: 'gymCorto' },
+      B: { casa: 'casaB', piscina: 'piscinaSuave', gym: 'gymCorto' }
+    },
     alcohol: { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 0: 2 },
     diasEspeciales: ['2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01', '2027-01-05', '2027-01-06'],
     notaMenu: 'Días normales: menú del plan. Días especiales: disfruta con las reglas de abajo.'
@@ -543,11 +567,14 @@ const PHASES = [
     nombre: 'Fase 3 · Dieta & Disciplina',
     desde: '2027-01-07',
     hasta: '2027-04-04',
-    objetivo: '12 semanas de déficit moderado con mucha proteína, fuerza y natación. Medimos por la cintura.',
+    objetivo: '12 semanas de déficit moderado con mucha proteína y 3 sesiones a la semana (casa, piscina o gimnasio). Medimos por la cintura.',
     kcal: 1950,
     prot: 150,
-    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'casaB' },
-    finde: { gym: 'gymA3', casa: 'casaA' },
+    sesionesSemana: 3,
+    opciones: {
+      A: { casa: 'casaA', piscina: 'piscinaTecnica', gym: 'gymA3' },
+      B: { casa: 'casaB', piscina: 'piscinaLarga', gym: 'gymB' }
+    },
     alcohol: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 2, 6: 2, 0: 0 },
     notaMenu: 'Déficit de unos 500 kcal al día. Las bebidas del fin de semana cuentan dentro del objetivo.'
   },
@@ -559,8 +586,11 @@ const PHASES = [
     objetivo: 'Mantener lo conseguido y seguir fuerte.',
     kcal: 2250,
     prot: 140,
-    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'casaB' },
-    finde: { gym: 'gymA3', casa: 'casaA' },
+    sesionesSemana: 3,
+    opciones: {
+      A: { casa: 'casaA', piscina: 'piscinaTecnica', gym: 'gymA3' },
+      B: { casa: 'casaB', piscina: 'piscinaLarga', gym: 'gymB' }
+    },
     alcohol: { 1: 0, 2: 0, 3: 0, 4: 2, 5: 2, 6: 3, 0: 0 },
     notaMenu: 'Vuelta a mantenimiento: algo más de margen, mismos hábitos.'
   }
@@ -570,24 +600,31 @@ const MENU_BASE_KCAL = 1950;
 
 const Plan = {
   profile: null,
-  libre: {}, // { 'lunes-YYYY-MM-DD': 5 | 6 | 0 } día libre elegido cada semana (por defecto viernes)
+  eleccion: {}, // { 'YYYY-MM-DD': 'casa' | 'piscina' | 'gym' | 'minimo' }  (por defecto casa)
+  focos: {},    // { 'YYYY-MM-DD': 'A' | 'B' }  lo calcula la app alternando según lo que vas haciendo
+
+  LUGARES: {
+    casa: { label: 'Casa', icon: '🏠' },
+    piscina: { label: 'Piscina', icon: '🏊' },
+    gym: { label: 'Gimnasio', icon: '🏋️' },
+    minimo: { label: 'Mínimo', icon: '🚶' }
+  },
 
   mondayOf(dateStr) {
     return addDays(dateStr, -((parseLocalDate(dateStr).getDay() + 6) % 7));
   },
 
-  restDay(dateStr) {
-    const v = this.libre[this.mondayOf(dateStr)];
-    return v === undefined ? 5 : v;
+  lugarFor(dateStr) {
+    return this.eleccion[dateStr] || 'casa';
   },
 
-  // Viernes, sábado y domingo: 2 sesiones (gimnasio + casa) y 1 día libre a elegir.
-  // Gimnasio el sábado salvo que el sábado sea el libre; casa en el día que queda.
-  weekendSession(phase, dateStr, dow) {
-    const rest = this.restDay(dateStr);
-    if (dow === rest) return 'descanso';
-    const gymDay = rest === 6 ? 5 : 6;
-    return dow === gymDay ? phase.finde.gym : phase.finde.casa;
+  focoFor(dateStr) {
+    return this.focos[dateStr] || 'A';
+  },
+
+  sessionIdFor(phase, dateStr, lugar = this.lugarFor(dateStr)) {
+    if (lugar === 'minimo') return 'minimo';
+    return phase.opciones[this.focoFor(dateStr)][lugar];
   },
 
   phaseFor(dateStr) {
@@ -626,9 +663,15 @@ const Plan = {
     const phase = this.phaseFor(dateStr);
     const dow = parseLocalDate(dateStr).getDay();
     const especial = this.isEspecial(dateStr);
-    const sessionId = especial ? 'caminarFiesta' : ([5, 6, 0].includes(dow) ? this.weekendSession(phase, dateStr, dow) : phase.semana[dow]);
+    const lugar = this.lugarFor(dateStr);
+    const foco = this.focoFor(dateStr);
+    const sessionId = especial ? 'caminarFiesta' : this.sessionIdFor(phase, dateStr, lugar);
     const session = SESSIONS[sessionId];
-    const limiteAlcohol = especial ? null : phase.alcohol[dow];
+    const opciones = especial ? null : Object.fromEntries(
+      Object.keys(this.LUGARES).map((l) => [l, SESSIONS[this.sessionIdFor(phase, dateStr, l)]])
+    );
+    const fechaAlc = phase.alcoholFechas && dateStr in phase.alcoholFechas ? phase.alcoholFechas[dateStr] : undefined;
+    const limiteAlcohol = especial ? null : (fechaAlc !== undefined ? fechaAlc : phase.alcohol[dow]);
     const { kcal, prot } = this.targets(phase);
     const f = this.portionFactor();
     const scale = (c) => (f === 1 ? c : { ...c, kcal: Math.round(c.kcal * f / 10) * 10, prot: Math.round(c.prot * f) });
@@ -643,7 +686,6 @@ const Plan = {
     const p = this.profile || {};
     const avisos = [];
     if (session.aviso) avisos.push(session.aviso);
-    if (session.tipo === 'gym' && [5, 6, 0].includes(dow)) avisos.push('Fin de semana: si te apetece, 15-20 min de piscina suave al acabar.');
     if (session.tension && p.avisoTension) avisos.push(NOTA_TENSION);
     if (session.hombro && p.avisoHombro) avisos.push(NOTA_HOMBRO_PISCINA);
     return {
@@ -654,6 +696,10 @@ const Plan = {
       especial,
       sessionId,
       session,
+      lugar,
+      foco,
+      opciones,
+      sesionesSemana: phase.sesionesSemana,
       manana: SESSIONS.manana,
       avisos,
       limiteAlcohol,

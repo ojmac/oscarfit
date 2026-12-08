@@ -42,6 +42,7 @@ async function buildContextSummary() {
     lines.push('COMIDAS DE HOY: ' + st.intake.meals.map((m) => `${m.momento}: ${m.desc} (${m.kcal || 0} kcal, ${m.prot || 0} g)`).join(' | '));
   }
 
+  lines.push(`ENFOQUE: el usuario elige cada día dónde entrenar (casa por defecto, piscina, gimnasio o "mínimo" = mañanera + 20 min andando). Objetivo ${plan.sesionesSemana || 3} sesiones/semana. Le cuesta la constancia: prioriza no romper la cadena antes que la intensidad. Hoy eligió: ${plan.lugar}.`);
   lines.push('ÚLTIMOS 7 DÍAS:');
   for (let i = 1; i <= 7; i++) {
     const d = addDays(today, -i);
