@@ -115,6 +115,21 @@ async function getProfile() {
   return profile;
 }
 
+async function loadLibres() {
+  const all = await DB.getAll('settings');
+  Plan.libre = {};
+  all.filter((x) => String(x.id).startsWith('libre-')).forEach((x) => { Plan.libre[x.id.slice(6)] = x.dia; });
+}
+
+function librePickerHtml(dateStr) {
+  const rest = Plan.restDay(dateStr);
+  const monday = Plan.mondayOf(dateStr);
+  return `<div class="libre-label">Día libre del finde:</div><div class="libre-opts">` +
+    [[5, 'Viernes'], [6, 'Sábado'], [0, 'Domingo']].map(([d, n]) =>
+      `<button class="libre-opt ${rest === d ? 'active' : ''}" data-libre="${d}" data-libre-week="${monday}">${n}</button>`).join('') +
+    '</div>';
+}
+
 async function saveProfile(profile) {
   await DB.put('profile', profile);
   Plan.profile = profile;
@@ -293,6 +308,7 @@ async function renderHoy() {
   for (const d of week) {
     weekStatus.push(d.date <= today ? (await sessionsForDate(d.date)).some((x) => x.tipo !== 'manana') : false);
   }
+  document.getElementById('hoy-libre').innerHTML = librePickerHtml(today);
   document.getElementById('hoy-semana').innerHTML = week.map((d, i) => `
     <button class="week-day ${d.date === today ? 'today' : ''} ${weekStatus[i] ? 'done' : ''}" data-goto-day="${d.date}">
       <span class="wd">${d.diaNombre.slice(0, 2)}</span>
@@ -388,6 +404,7 @@ async function renderEntreno() {
   const today = todayStr();
   if (!entrenoDate) entrenoDate = today;
   const week = Plan.weekPlan(entrenoDate);
+  document.getElementById('entreno-libre').innerHTML = librePickerHtml(entrenoDate);
   document.getElementById('entreno-dias').innerHTML = week.map((d) => `
     <button class="day-chip ${d.date === entrenoDate ? 'active' : ''} ${d.date === today ? 'today' : ''}" data-entreno-dia="${d.date}">
       <span>${d.diaNombre.slice(0, 2)} ${parseLocalDate(d.date).getDate()}</span><span>${typeIcon(d.session.tipo, d.especial)}</span>
@@ -447,6 +464,15 @@ async function renderEntreno() {
     : '<div class="placeholder">Sin entrenos registrados todavía.</div>';
 }
 
+function howCell(e) {
+  const h = Plan.howTo(e.n);
+  return `<details class="how">
+    <summary>${esc(e.n)} <span class="how-q">ⓘ</span></summary>
+    ${h.texto ? `<div class="how-text">${esc(h.texto)}</div>` : ''}
+    <a class="how-video" href="${h.video}" target="_blank" rel="noopener">▶︎ Ver vídeos de la técnica</a>
+  </details>${e.nota ? `<div class="ex-note">${esc(e.nota)}</div>` : ''}`;
+}
+
 function renderBlocks(bloques, done, prefix) {
   return bloques.map((b, bi) => `
     <div class="block-title">${esc(b.titulo)}</div>
@@ -457,7 +483,7 @@ function renderBlocks(bloques, done, prefix) {
           const key = `${prefix}${bi}-${ei}`;
           return `<tr class="${done.has(key) ? 'done' : ''}">
             <td><input type="checkbox" data-ex="${key}" ${done.has(key) ? 'checked' : ''}></td>
-            <td><div>${esc(e.n)}</div>${e.nota ? `<div class="ex-note">${esc(e.nota)}</div>` : ''}</td>
+            <td>${howCell(e)}</td>
             <td>${e.series}</td><td>${esc(e.reps)}</td><td>${esc(e.desc)}</td>
           </tr>`;
         }).join('')}</tbody>
@@ -647,9 +673,18 @@ function wireEvents() {
 
   // --- Delegación de clics ---
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-check],[data-plan-meal],[data-drink],[data-del-drink],[data-del-meal],[data-goto-day],[data-entreno-dia]');
+    const t = e.target.closest('[data-check],[data-plan-meal],[data-drink],[data-del-drink],[data-del-meal],[data-goto-day],[data-entreno-dia],[data-libre]');
     if (!t) return;
     const today = todayStr();
+
+    if (t.dataset.libre !== undefined) {
+      const week = t.dataset.libreWeek;
+      await DB.put('settings', { id: `libre-${week}`, dia: Number(t.dataset.libre) });
+      await loadLibres();
+      showToast(`Día libre: ${t.textContent}. El plan del finde se recoloca.`);
+      if (Router.current === 'entreno') await renderEntreno(); else await renderHoy();
+      return;
+    }
 
     if (t.dataset.check === 'manana') {
       const hecha = (await sessionsForDate(today)).find((x) => x.tipo === 'manana');
@@ -999,6 +1034,7 @@ function wireEvents() {
     if (!file) return showToast('Selecciona un archivo primero');
     try {
       await DB.importAll(JSON.parse(await file.text()));
+      await loadLibres();
       showToast('Datos importados');
       if (await getProfile()) finishOnboarding(); else startOnboarding();
     } catch {
@@ -1066,6 +1102,7 @@ async function refreshAll() {
 
 document.addEventListener('DOMContentLoaded', async () => {
   const profile = await getProfile();
+  await loadLibres();
   wireEvents();
   if (!profile) document.body.classList.add('onboarding');
   Router.init();

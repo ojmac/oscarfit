@@ -450,6 +450,64 @@ const SHOPPING_LIST = [
   ] }
 ];
 
+/* ---------------- CÓMO SE HACE ---------------- */
+// Se busca por palabras clave dentro del nombre del ejercicio (de más concreto a más general).
+
+const HOWTO = [
+  ['rotación externa', 'Banda atada a la altura del codo. Codo pegado al costado, doblado a 90°. Gira el antebrazo hacia fuera sin despegar el codo y vuelve despacio. Sin banda: espalda en la pared, brazos en W, desliza hacia arriba y abajo.'],
+  ['face pull', 'Polea o banda a la altura de la cara, agarre con cuerda. Tira hacia la frente abriendo los codos hacia fuera y arriba, aprieta las escápulas 1 s y vuelve controlado.'],
+  ['goblet', 'Mancuerna sujeta en vertical contra el pecho. Pies a la anchura de hombros, baja sentándote entre las piernas con la espalda recta hasta que los muslos queden paralelos al suelo. Empuja con los talones.'],
+  ['prensa', 'Espalda y cadera bien apoyadas. Pies a la anchura de hombros en el centro de la plataforma. Baja hasta 90° de rodilla sin que se despegue la lumbar, y empuja sin bloquear del todo las rodillas.'],
+  ['remo en máquina', 'Pecho apoyado o espalda recta. Tira de los codos hacia atrás pegados al cuerpo, junta las escápulas 1 s y estira los brazos despacio sin encorvarte.'],
+  ['press de pecho', 'Asiento a la altura que deje las asas a media altura del pecho. Escápulas juntas y pegadas al respaldo. Empuja soltando el aire y vuelve en 2 s. Si molesta el hombro, no bajes tanto.'],
+  ['peso muerto rumano', 'Mancuernas delante de los muslos, rodillas un poco flexionadas. Lleva la cadera hacia atrás como si cerraras una puerta con el culo, mancuernas rozando las piernas, hasta notar estirar la parte de atrás del muslo. Sube apretando glúteo. Espalda siempre recta.'],
+  ['plancha con toque', 'En plancha con brazos estirados y pies algo separados. Toca el hombro contrario con una mano sin que la cadera se balancee. Alterna.'],
+  ['plancha lateral', 'De lado, apoyado en el antebrazo (codo bajo el hombro) y en los pies o las rodillas. Sube la cadera hasta formar una línea recta y aguanta respirando.'],
+  ['plancha', 'Antebrazos en el suelo, codos bajo los hombros. Cuerpo en línea recta de cabeza a talones: aprieta glúteo y abdomen como si te fueran a dar un golpe. Que no se hunda la lumbar. Respira normal.'],
+  ['elevación lateral en polea', 'Polea baja, agarre con la mano contraria al lado de la máquina. Sube el brazo hacia el lado, codo ligeramente doblado, hasta la altura del hombro. Baja en 2-3 s.'],
+  ['elevaciones laterales', 'De pie, mancuernas (o banda pisada, o botellas) a los lados. Sube los brazos hacia los lados con el codo un poco doblado, como si sirvieras agua, hasta la altura del hombro, nunca más. Baja lento. Peso ligero.'],
+  ['curl martillo', 'Mancuernas con agarre neutro (palmas mirándose). Sube doblando el codo sin moverlo de su sitio y baja en 2 s.'],
+  ['curl', 'Codos pegados al cuerpo y quietos. Sube doblando el codo hasta arriba, aprieta el bíceps y baja en 2 s sin balancear el cuerpo. Con banda: písala con los dos pies. Con mochila: cógela del asa.'],
+  ['extensión de tríceps', 'Polea alta con cuerda o barra. Codos pegados al costado; estira los brazos hacia abajo del todo y vuelve hasta 90° sin que los codos se muevan hacia delante.'],
+  ['patada de tríceps', 'Inclinado hacia delante con la espalda recta, codo pegado al cuerpo y doblado a 90°. Estira el brazo hacia atrás contra la banda y vuelve despacio.'],
+  ['fondos en silla', 'Manos en el borde de una silla estable, dedos hacia delante, piernas dobladas. Baja doblando los codos hacia atrás hasta unos 90° y sube. Cuanto más estiradas las piernas, más difícil. Si molesta el hombro, baja menos.'],
+  ['fondos asistidos', 'En la máquina de fondos asistidos, el contrapeso te ayuda. Tronco algo inclinado, baja hasta que los codos formen 90° y sube sin bloquear. Si molesta el hombro, cambia por tríceps en polea.'],
+  ['pájaros', 'Máquina de contractora inversa (pec deck al revés), pecho contra el respaldo. Abre los brazos hacia atrás con los codos ligeramente doblados, junta escápulas y vuelve lento.'],
+  ['paseo del granjero', 'Una mancuerna pesada en cada mano, hombros atrás, abdomen firme. Camina con pasos cortos y erguido, sin que las mancuernas se balanceen.'],
+  ['zancadas', 'Da un paso largo adelante y baja hasta que la rodilla de atrás casi toque el suelo. Tronco recto, rodilla de delante en la línea del pie. Empuja con el talón de delante para volver.'],
+  ['búlgara', 'Empeine del pie de atrás apoyado en una silla. Pie de delante adelantado. Baja recto hasta que el muslo de delante quede casi paralelo al suelo y sube empujando con el talón.'],
+  ['jalón', 'Muslos sujetos bajo el rodillo, agarre algo más ancho que los hombros. Saca pecho y tira de la barra hasta la parte alta del pecho llevando los codos hacia abajo. Nunca detrás de la nuca.'],
+  ['dominadas', 'Con banda: pasa la banda por la barra y apoya rodilla o pie en ella. Negativas: sube con un salto o una silla hasta tener la barbilla sobre la barra y baja lo más lento que puedas (4 s). Sin barra: túmbate bajo una mesa robusta, agárrate al borde y tira del pecho hacia ella.'],
+  ['remo con mancuerna', 'Rodilla y mano del mismo lado en un banco, espalda recta y paralela al suelo. Tira de la mancuerna hacia la cadera con el codo pegado y baja estirando.'],
+  ['remo con banda', 'Sentado con las piernas estiradas y la banda en los pies (o atada a una puerta). Tira de los codos hacia atrás, junta escápulas y vuelve despacio.'],
+  ['remo', 'Tira llevando los codos hacia atrás pegados al cuerpo, junta las escápulas y vuelve controlado sin encorvar la espalda.'],
+  ['flexiones', 'Manos algo más abiertas que los hombros, cuerpo recto como una tabla. Baja el pecho hacia el apoyo con los codos a unos 45° del cuerpo (no abiertos en cruz) y empuja. Inclinadas: manos en encimera, sofá o banco; cuanto más bajo, más difícil.'],
+  ['puente de glúteo a una pierna', 'Tumbado boca arriba, un pie en el suelo y la otra pierna estirada al aire. Sube la cadera empujando con el talón hasta formar una línea recta y baja despacio.'],
+  ['puente de glúteo', 'Boca arriba, rodillas dobladas, pies a la anchura de la cadera. Sube la cadera empujando con los talones, aprieta glúteo 1 s arriba y baja. Hip thrust: igual, con la espalda alta apoyada en un banco y peso sobre la cadera.'],
+  ['dead bug', 'Boca arriba, brazos al techo, rodillas dobladas a 90° en el aire. Pega la lumbar al suelo. Estira a la vez el brazo y la pierna contrarios sin despegar la lumbar y vuelve. Alterna.'],
+  ['bird dog', 'A cuatro patas, manos bajo los hombros y rodillas bajo la cadera. Estira a la vez el brazo y la pierna contrarios hasta quedar en línea, aguanta 2 s sin girar la cadera y vuelve.'],
+  ['pallof', 'De lado a una polea o banda a la altura del pecho. Agarre con las dos manos pegadas al esternón; estira los brazos al frente aguantando que no te gire, 2 s, y vuelve.'],
+  ['sentadilla', 'Pies a la anchura de hombros, puntas un poco abiertas. Baja llevando la cadera atrás y abajo, pecho arriba, rodillas en la línea de los pies, hasta donde mantengas la espalda recta. Sube empujando con los talones.'],
+  ['gato-camello', 'A cuatro patas. Redondea la espalda hacia el techo metiendo la barbilla y luego húndela suavemente sacando pecho. Lento y con la respiración.'],
+  ['pectoral en pared', 'Antebrazo apoyado en el marco de una puerta a la altura del hombro. Gira el cuerpo hacia el lado contrario hasta notar estirar el pecho. Sin rebotes.'],
+  ['catch-up', 'Crol en el que una mano espera estirada delante hasta que llega la otra. Obliga a alargar la brazada y a rotar el cuerpo: muy bueno para el hombro.'],
+  ['crol', 'Mano entra al agua a la anchura del hombro (no cruces por delante de la cabeza), estira, tira hacia la cadera y saca el codo alto. Gira el cuerpo hacia el lado de cada brazada y respira a los dos lados (cada 3 brazadas).'],
+  ['pies con tabla', 'Tabla agarrada con los brazos estirados. Patada desde la cadera con las piernas casi estiradas y los tobillos sueltos; que salpique poco.'],
+  ['braza', 'Brazada corta delante del pecho, patada de rana con los pies hacia fuera y desliza 1 s con el cuerpo estirado. Si te duele la espalda, mete la cabeza en el agua al deslizar.'],
+  ['espalda', 'Boca arriba, cadera alta, mirando al techo. Brazo estirado entra por detrás de la cabeza a la anchura del hombro. Patada continua y suave.'],
+  ['caminar', 'A buen paso: respiras más fuerte pero puedes hablar. Brazos activos. Si hay cuestas, mejor.'],
+  ['bici o elíptica', 'Resistencia baja, ritmo cómodo. Solo para entrar en calor.']
+];
+
+function howTo(nombre) {
+  const n = nombre.toLowerCase();
+  const hit = HOWTO.find(([k]) => n.includes(k));
+  return {
+    texto: hit ? hit[1] : '',
+    video: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(nombre.replace(/\(.*?\)/g, '').split(' · ')[0].trim() + ' técnica correcta')
+  };
+}
+
 /* ---------------- FASES ---------------- */
 
 const PHASES = [
@@ -458,10 +516,11 @@ const PHASES = [
     nombre: 'Fase 1 · Arranque',
     desde: '2026-12-09',
     hasta: '2026-12-22',
-    objetivo: 'Crear el hábito: rutina mañanera diaria, 2 días de gimnasio, 2 de calistenia en casa, piscina y bajar el alcohol.',
+    objetivo: 'Crear el hábito: rutina mañanera diaria, gimnasio lunes y sábado, calistenia en casa, piscina y bajar el alcohol. Tú eliges el día libre del finde.',
     kcal: 2300,
     prot: 140,
-    semana: { 1: 'gymA', 2: 'casaA', 3: 'piscinaSuave', 4: 'casaB', 5: 'gymA', 6: 'piscinaLarga', 0: 'descanso' },
+    semana: { 1: 'gymA', 2: 'casaA', 3: 'piscinaSuave', 4: 'casaB' },
+    finde: { gym: 'gymA', casa: 'casaA' },
     alcohol: { 1: 0, 2: 0, 3: 0, 4: 3, 5: 3, 6: 3, 0: 3 },
     notaMenu: 'Todavía sin dieta estricta: sigue el menú como guía. El margen hasta tu objetivo es para las bebidas de los días que tocan.'
   },
@@ -473,7 +532,8 @@ const PHASES = [
     objetivo: 'Disfrutar los días fuertes sin perder el hábito. Objetivo: salir de Navidad con +1 kg como mucho.',
     kcal: 2500,
     prot: 140,
-    semana: { 1: 'gymCorto', 2: 'casaA', 3: 'piscinaSuave', 4: 'casaB', 5: 'gymCorto', 6: 'caminar60', 0: 'descanso' },
+    semana: { 1: 'gymCorto', 2: 'casaA', 3: 'piscinaSuave', 4: 'casaB' },
+    finde: { gym: 'gymCorto', casa: 'caminar60' },
     alcohol: { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 0: 2 },
     diasEspeciales: ['2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01', '2027-01-05', '2027-01-06'],
     notaMenu: 'Días normales: menú del plan. Días especiales: disfruta con las reglas de abajo.'
@@ -486,7 +546,8 @@ const PHASES = [
     objetivo: '12 semanas de déficit moderado con mucha proteína, fuerza y natación. Medimos por la cintura.',
     kcal: 1950,
     prot: 150,
-    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'casaB', 5: 'gymA3', 6: 'piscinaLarga', 0: 'descanso' },
+    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'casaB' },
+    finde: { gym: 'gymA3', casa: 'casaA' },
     alcohol: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 2, 6: 2, 0: 0 },
     notaMenu: 'Déficit de unos 500 kcal al día. Las bebidas del fin de semana cuentan dentro del objetivo.'
   },
@@ -498,7 +559,8 @@ const PHASES = [
     objetivo: 'Mantener lo conseguido y seguir fuerte.',
     kcal: 2250,
     prot: 140,
-    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'casaB', 5: 'gymA3', 6: 'piscinaLarga', 0: 'descanso' },
+    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'casaB' },
+    finde: { gym: 'gymA3', casa: 'casaA' },
     alcohol: { 1: 0, 2: 0, 3: 0, 4: 2, 5: 2, 6: 3, 0: 0 },
     notaMenu: 'Vuelta a mantenimiento: algo más de margen, mismos hábitos.'
   }
@@ -508,6 +570,25 @@ const MENU_BASE_KCAL = 1950;
 
 const Plan = {
   profile: null,
+  libre: {}, // { 'lunes-YYYY-MM-DD': 5 | 6 | 0 } día libre elegido cada semana (por defecto viernes)
+
+  mondayOf(dateStr) {
+    return addDays(dateStr, -((parseLocalDate(dateStr).getDay() + 6) % 7));
+  },
+
+  restDay(dateStr) {
+    const v = this.libre[this.mondayOf(dateStr)];
+    return v === undefined ? 5 : v;
+  },
+
+  // Viernes, sábado y domingo: 2 sesiones (gimnasio + casa) y 1 día libre a elegir.
+  // Gimnasio el sábado salvo que el sábado sea el libre; casa en el día que queda.
+  weekendSession(phase, dateStr, dow) {
+    const rest = this.restDay(dateStr);
+    if (dow === rest) return 'descanso';
+    const gymDay = rest === 6 ? 5 : 6;
+    return dow === gymDay ? phase.finde.gym : phase.finde.casa;
+  },
 
   phaseFor(dateStr) {
     if (dateStr < PHASES[0].desde) return { ...PHASES[0], previa: true };
@@ -545,7 +626,7 @@ const Plan = {
     const phase = this.phaseFor(dateStr);
     const dow = parseLocalDate(dateStr).getDay();
     const especial = this.isEspecial(dateStr);
-    const sessionId = especial ? 'caminarFiesta' : phase.semana[dow];
+    const sessionId = especial ? 'caminarFiesta' : ([5, 6, 0].includes(dow) ? this.weekendSession(phase, dateStr, dow) : phase.semana[dow]);
     const session = SESSIONS[sessionId];
     const limiteAlcohol = especial ? null : phase.alcohol[dow];
     const { kcal, prot } = this.targets(phase);
@@ -562,6 +643,7 @@ const Plan = {
     const p = this.profile || {};
     const avisos = [];
     if (session.aviso) avisos.push(session.aviso);
+    if (session.tipo === 'gym' && [5, 6, 0].includes(dow)) avisos.push('Fin de semana: si te apetece, 15-20 min de piscina suave al acabar.');
     if (session.tension && p.avisoTension) avisos.push(NOTA_TENSION);
     if (session.hombro && p.avisoHombro) avisos.push(NOTA_HOMBRO_PISCINA);
     return {
@@ -601,6 +683,7 @@ const Plan = {
   SESSIONS,
   PHASES,
   SHOPPING_LIST,
+  howTo,
   MENU_SEMANA,
   DESAYUNOS,
   SNACKS,
