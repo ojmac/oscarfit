@@ -164,14 +164,16 @@ async function sessionsForDate(date) {
 async function statusForDate(date) {
   const plan = Plan.dayPlan(date);
   const check = await getChecklist(date);
-  const sesiones = await sessionsForDate(date);
+  const todas = await sessionsForDate(date);
+  const sesiones = todas.filter((x) => x.tipo !== 'manana');
+  const mananaHecha = todas.some((x) => x.tipo === 'manana');
   const intake = await intakeForDate(date);
   const agua = (await byDate('water', date)).length;
   const sesionHecha = plan.session.tipo === 'descanso' ? true : sesiones.length > 0;
   const alcoholOk = plan.limiteAlcohol === null ? true : intake.drinks.alcoholicas <= plan.limiteAlcohol;
   const protOk = intake.prot >= plan.prot * 0.9;
   return {
-    plan, check, sesiones, intake, agua,
+    plan, check, sesiones, mananaHecha, intake, agua,
     losartan: !!check.losartan,
     sesionHecha, alcoholOk, protOk,
     tieneMedicacion: !!(Plan.profile && Plan.profile.medicacion),
@@ -215,6 +217,7 @@ async function renderHoy() {
   const limTxt = plan.limiteAlcohol === null ? 'día especial, con cabeza' : (plan.limiteAlcohol === 0 ? 'hoy sin alcohol' : `máx. ${plan.limiteAlcohol}`);
   const items = [
     ...(st.tieneMedicacion ? [{ id: 'losartan', label: `💊 ${Plan.profile.medicacion}`, ok: st.losartan, manual: true }] : []),
+    { id: 'manana', label: '☀️ Rutina mañanera (10 min)', ok: st.mananaHecha, manual: true },
     { id: 'entreno', label: `🏋️ ${plan.session.tipo === 'descanso' ? 'Descanso' : plan.session.nombre}`, ok: st.sesionHecha && plan.session.tipo !== 'descanso', rest: plan.session.tipo === 'descanso' },
     { id: 'alcohol', label: `🍺 Alcohol: ${st.intake.drinks.alcoholicas} (${limTxt})`, ok: st.alcoholOk, bad: !st.alcoholOk },
     { id: 'prot', label: `🥩 Proteína ${st.intake.prot} / ${plan.prot} g`, ok: st.protOk },
@@ -231,7 +234,8 @@ async function renderHoy() {
   const hecho = st.sesiones.length > 0;
   let resumen = `<div class="session-title">${esc(ses.nombre)}${hecho ? ' <span class="tag ok">Hecho</span>' : ''}</div>
     <div class="stat-label">${ses.duracion} min${ses.metros ? ` · ~${ses.metros} m` : ''}</div>
-    <p class="session-intro">${esc(ses.intro)}</p>`;
+    <p class="session-intro">${esc(ses.intro)}</p>
+    <div class="stat-label">☀️ Y al levantarte: rutina mañanera de 10 min${st.mananaHecha ? ' ✓' : ''}</div>`;
   const ejercicios = ses.bloques.flatMap((b) => b.ejercicios);
   if (ejercicios.length) {
     resumen += `<ul class="mini-list">${ejercicios.map((e) => `<li>${esc(e.n)} <span class="muted">${e.series}×${esc(e.reps)}</span></li>`).join('')}</ul>`;
@@ -287,7 +291,7 @@ async function renderHoy() {
   const week = Plan.weekPlan(today);
   const weekStatus = [];
   for (const d of week) {
-    weekStatus.push(d.date <= today ? (await sessionsForDate(d.date)).length > 0 : false);
+    weekStatus.push(d.date <= today ? (await sessionsForDate(d.date)).some((x) => x.tipo !== 'manana') : false);
   }
   document.getElementById('hoy-semana').innerHTML = week.map((d, i) => `
     <button class="week-day ${d.date === today ? 'today' : ''} ${weekStatus[i] ? 'done' : ''}" data-goto-day="${d.date}">
@@ -299,7 +303,7 @@ async function renderHoy() {
 
 function typeIcon(tipo, especial) {
   if (especial) return '🎄';
-  return { gym: '🏋️', piscina: '🏊', caminar: '🚶', descanso: '😴' }[tipo] || '•';
+  return { gym: '🏋️', piscina: '🏊', caminar: '🚶', casa: '🤸', descanso: '😴' }[tipo] || '•';
 }
 
 /* ---------------- COMIDA ---------------- */
@@ -399,21 +403,17 @@ async function renderEntreno() {
     `${plan.diaNombre} · ${plan.phase.nombre} · ${ses.duracion} min${ses.metros ? ` · ~${ses.metros} m` : ''}`;
   document.getElementById('entreno-intro').textContent = ses.intro;
 
-  document.getElementById('entreno-bloques').innerHTML = ses.bloques.map((b, bi) => `
-    <div class="block-title">${esc(b.titulo)}</div>
-    <div class="table-wrap">
-      <table class="plan-table ex-table">
-        <thead><tr><th></th><th>Ejercicio</th><th>Series</th><th>Reps</th><th>Desc.</th></tr></thead>
-        <tbody>${b.ejercicios.map((e, ei) => {
-          const key = `${bi}-${ei}`;
-          return `<tr class="${done.has(key) ? 'done' : ''}">
-            <td><input type="checkbox" data-ex="${key}" ${done.has(key) ? 'checked' : ''}></td>
-            <td><div>${esc(e.n)}</div>${e.nota ? `<div class="ex-note">${esc(e.nota)}</div>` : ''}</td>
-            <td>${e.series}</td><td>${esc(e.reps)}</td><td>${esc(e.desc)}</td>
-          </tr>`;
-        }).join('')}</tbody>
-      </table>
-    </div>`).join('');
+  document.getElementById('entreno-bloques').innerHTML = renderBlocks(ses.bloques, done, '');
+  document.getElementById('manana-intro').textContent = plan.manana.intro;
+  document.getElementById('manana-bloques').innerHTML = renderBlocks(plan.manana.bloques, done, 'm');
+  const todasHoy = await sessionsForDate(entrenoDate);
+  const mHecha = todasHoy.some((x) => x.tipo === 'manana');
+  const mBtn = document.getElementById('btn-manana-hecha');
+  mBtn.style.display = entrenoDate > today ? 'none' : 'block';
+  mBtn.textContent = mHecha ? '✓ Hecha (pulsa para desmarcar)' : '☀️ Rutina mañanera hecha';
+  mBtn.classList.toggle('secondary', mHecha);
+
+
 
   const aviso = document.getElementById('entreno-aviso');
   aviso.style.display = plan.avisos.length ? 'block' : 'none';
@@ -426,7 +426,7 @@ async function renderEntreno() {
   document.getElementById('entreno-metros-wrap').style.display = ses.tipo === 'piscina' ? 'block' : 'none';
   document.getElementById('input-ses-metros').value = ses.metros || '';
   document.getElementById('input-ses-min').value = ses.duracion || '';
-  const hechas = await sessionsForDate(entrenoDate);
+  const hechas = (await sessionsForDate(entrenoDate)).filter((x) => x.tipo !== 'manana');
   const banner = document.getElementById('entreno-hecho');
   if (hechas.length) {
     banner.style.display = 'block';
@@ -445,6 +445,24 @@ async function renderEntreno() {
   document.getElementById('entreno-historial').innerHTML = hist.length
     ? hist.map((h) => `<div class="row"><span>${esc(h.txt)}</span><span class="muted">${esc(h.extra)} · ${h.date.slice(5)}</span></div>`).join('')
     : '<div class="placeholder">Sin entrenos registrados todavía.</div>';
+}
+
+function renderBlocks(bloques, done, prefix) {
+  return bloques.map((b, bi) => `
+    <div class="block-title">${esc(b.titulo)}</div>
+    <div class="table-wrap">
+      <table class="plan-table ex-table">
+        <thead><tr><th></th><th>Ejercicio</th><th>Series</th><th>Reps</th><th>Desc.</th></tr></thead>
+        <tbody>${b.ejercicios.map((e, ei) => {
+          const key = `${prefix}${bi}-${ei}`;
+          return `<tr class="${done.has(key) ? 'done' : ''}">
+            <td><input type="checkbox" data-ex="${key}" ${done.has(key) ? 'checked' : ''}></td>
+            <td><div>${esc(e.n)}</div>${e.nota ? `<div class="ex-note">${esc(e.nota)}</div>` : ''}</td>
+            <td>${e.series}</td><td>${esc(e.reps)}</td><td>${esc(e.desc)}</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>`).join('');
 }
 
 /* ---------------- PROGRESO ---------------- */
@@ -479,7 +497,7 @@ async function renderProgreso() {
     const drinks = await drinksForDate(d);
     if (drinks.alcoholicas === 0 && (i > 0 ? await hasAnyRecord(d) : true)) sinAlc++;
     if ((await getChecklist(d)).losartan) losartan++;
-    sesiones += (await sessionsForDate(d)).length;
+    sesiones += (await sessionsForDate(d)).filter((x) => x.tipo !== 'manana').length;
   }
   document.getElementById('prog-sinalcohol').textContent = `${sinAlc}/7`;
   const med = Plan.profile.medicacion;
@@ -589,7 +607,9 @@ async function checkAchievementsNow() {
   const cintura = await latestWaist(profile);
   const swims = await DB.getAll('swimWorkouts');
   const cal = await DB.getAll('calisthenicsWorkouts');
-  const sesiones = (await DB.getAll('sessions')).length;
+  const allSes = await DB.getAll('sessions');
+  const sesiones = allSes.filter((x) => x.tipo !== 'manana').length;
+  const mananeras = allSes.filter((x) => x.tipo === 'manana').length;
 
   // Días sin alcohol acumulados desde el inicio (solo días con algún registro)
   let diasSinAlcohol = 0;
@@ -600,6 +620,7 @@ async function checkAchievementsNow() {
 
   await Gamification.checkAchievements({
     sesiones,
+    mananeras,
     totalKm: swims.reduce((s, w) => s + (w.metros || 0), 0) / 1000,
     totalFlexiones: cal.filter((c) => c.ejercicio === 'Flexiones').reduce((s, c) => s + (parseInt(c.reps, 10) || 0), 0),
     kgPerdidos: profile.pesoInicial - peso,
@@ -629,6 +650,19 @@ function wireEvents() {
     const t = e.target.closest('[data-check],[data-plan-meal],[data-drink],[data-del-drink],[data-del-meal],[data-goto-day],[data-entreno-dia]');
     if (!t) return;
     const today = todayStr();
+
+    if (t.dataset.check === 'manana') {
+      const hecha = (await sessionsForDate(today)).find((x) => x.tipo === 'manana');
+      if (hecha) {
+        await DB.delete('sessions', hecha.id);
+      } else {
+        await DB.add('sessions', { date: today, sessionId: 'manana', nombre: 'Rutina mañanera', tipo: 'manana', minutos: 10 });
+        await Gamification.addXP(Gamification.rules.MANANERA, 'Rutina mañanera');
+        showToast('☀️ Rutina mañanera hecha');
+        updateLevelBadge();
+      }
+      await renderHoy();
+    }
 
     if (t.dataset.check === 'losartan') {
       const c = await getChecklist(today);
@@ -700,6 +734,19 @@ function wireEvents() {
       await DB.put('settings', rec);
       await renderCompra();
     }
+  });
+
+  on('btn-manana-hecha', 'click', async () => {
+    const hecha = (await sessionsForDate(entrenoDate)).find((x) => x.tipo === 'manana');
+    if (hecha) {
+      await DB.delete('sessions', hecha.id);
+    } else {
+      await DB.add('sessions', { date: entrenoDate, sessionId: 'manana', nombre: 'Rutina mañanera', tipo: 'manana', minutos: 10 });
+      await Gamification.addXP(Gamification.rules.MANANERA, 'Rutina mañanera');
+      showToast('☀️ Rutina mañanera hecha');
+      updateLevelBadge();
+    }
+    await renderEntreno();
   });
 
   on('btn-hoy-ver-entreno', 'click', () => { entrenoDate = todayStr(); Router.go('entreno'); });

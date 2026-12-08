@@ -4,6 +4,7 @@ const XP_RULES = {
   KM_NADADO: 100,
   ENTRENO_CALISTENIA: 50,
   SESION_PLAN: 150,
+  MANANERA: 30,
   DIA_SIN_ALCOHOL: 50,
   DIA_PERFECTO: 100,
   PROTEINA_OBJETIVO: 30,
@@ -23,6 +24,8 @@ const ACHIEVEMENTS_CATALOG = [
   { id: 'cintura_obj', label: 'Cintura objetivo alcanzada', check: (s) => s.cinturaObjetivo },
   { id: 'weight_5', label: '5 kg perdidos', check: (s) => s.kgPerdidos >= 5 },
   { id: 'weight_obj', label: 'Peso objetivo alcanzado', check: (s) => s.pesoObjetivo },
+  { id: 'manana_7', label: '7 rutinas mañaneras', check: (s) => s.mananeras >= 7 },
+  { id: 'manana_30', label: '30 rutinas mañaneras', check: (s) => s.mananeras >= 30 },
   { id: 'pushups_100', label: '100 flexiones acumuladas', check: (s) => s.totalFlexiones >= 100 }
 ];
 

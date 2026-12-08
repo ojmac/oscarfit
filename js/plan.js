@@ -47,8 +47,8 @@ const SESSIONS = {
   gymA: {
     nombre: 'Gimnasio · Fuerza A',
     tipo: 'gym',
-    duracion: 45,
-    intro: 'Cuerpo completo con máquinas y mancuernas. Peso con el que acabes cada serie con 2 repeticiones en reserva.',
+    duracion: 60,
+    intro: 'Cuerpo completo más brazos y hombros. (Ajustaremos los ejercicios a las máquinas de tu gimnasio.) Peso con el que acabes cada serie con 2 repeticiones en reserva.',
     bloques: [
       CALENT_HOMBRO,
       {
@@ -60,6 +60,15 @@ const SESSIONS = {
           { n: 'Peso muerto rumano con mancuernas', series: 3, reps: '10', desc: '90 s', nota: 'Espalda neutra, cadera atrás' },
           { n: 'Plancha', series: 3, reps: '30 s', desc: '45 s', nota: 'Glúteo apretado, sin hundir la lumbar' }
         ]
+      },
+      {
+        titulo: 'Brazos y hombros',
+        ejercicios: [
+          { n: 'Elevaciones laterales con mancuernas', series: 3, reps: '15', desc: '60 s', nota: 'Ligero y lento, hasta la altura del hombro, nunca por encima' },
+          { n: 'Curl de bíceps con mancuernas', series: 3, reps: '12', desc: '60 s', nota: 'Codos quietos, baja en 2 s' },
+          { n: 'Extensión de tríceps en polea', series: 3, reps: '12', desc: '60 s', nota: 'Codos pegados al cuerpo' },
+          { n: 'Face pull en polea', series: 2, reps: '15', desc: '45 s', nota: 'Hombro posterior: equilibra y protege' }
+        ]
       }
     ],
     tension: true,
@@ -68,7 +77,7 @@ const SESSIONS = {
   gymA3: {
     nombre: 'Gimnasio · Fuerza A (progresión)',
     tipo: 'gym',
-    duracion: 55,
+    duracion: 65,
     intro: 'Misma base que en diciembre, con una serie más. Cuando completes todas las series con buena técnica, sube un poco el peso.',
     bloques: [
       CALENT_HOMBRO,
@@ -82,6 +91,15 @@ const SESSIONS = {
           { n: 'Paseo del granjero', series: 3, reps: '30 m', desc: '60 s', nota: 'Mancuernas pesadas, abdomen firme' },
           { n: 'Plancha', series: 3, reps: '40 s', desc: '45 s', nota: '' }
         ]
+      },
+      {
+        titulo: 'Brazos y hombros',
+        ejercicios: [
+          { n: 'Elevaciones laterales con mancuernas', series: 4, reps: '15', desc: '60 s', nota: 'Ligero y lento, hasta la altura del hombro, nunca por encima' },
+          { n: 'Curl de bíceps con mancuernas', series: 4, reps: '12', desc: '60 s', nota: 'Codos quietos, baja en 2 s' },
+          { n: 'Extensión de tríceps en polea', series: 3, reps: '12', desc: '60 s', nota: 'Codos pegados al cuerpo' },
+          { n: 'Face pull en polea', series: 2, reps: '15', desc: '45 s', nota: 'Hombro posterior: equilibra y protege' }
+        ]
       }
     ],
     tension: true,
@@ -90,7 +108,7 @@ const SESSIONS = {
   gymB: {
     nombre: 'Gimnasio · Fuerza B',
     tipo: 'gym',
-    duracion: 55,
+    duracion: 65,
     intro: 'Complementa a la A: más pierna unilateral, espalda y core.',
     bloques: [
       CALENT_HOMBRO,
@@ -104,6 +122,15 @@ const SESSIONS = {
           { n: 'Remo con mancuerna a una mano', series: 3, reps: '10/brazo', desc: '60 s', nota: '' },
           { n: 'Dead bug', series: 3, reps: '10/lado', desc: '45 s', nota: 'Lumbar pegada al suelo' },
           { n: 'Pallof press', series: 2, reps: '12/lado', desc: '45 s', nota: 'Antirrotación: core de verdad' }
+        ]
+      },
+      {
+        titulo: 'Brazos y hombros',
+        ejercicios: [
+          { n: 'Curl martillo', series: 3, reps: '12', desc: '60 s', nota: 'Agarre neutro, trabaja también el antebrazo' },
+          { n: 'Fondos asistidos en máquina o press cerrado', series: 3, reps: '10', desc: '60 s', nota: 'Si molesta el hombro, cambia por tríceps en polea' },
+          { n: 'Elevación lateral en polea', series: 3, reps: '15', desc: '45 s', nota: 'Una mano cada vez, controlado' },
+          { n: 'Pájaros en máquina (deltoide posterior)', series: 3, reps: '15', desc: '45 s', nota: '' }
         ]
       }
     ],
@@ -188,6 +215,81 @@ const SESSIONS = {
         ]
       }
     ],
+    aviso: ''
+  },
+  manana: {
+    nombre: 'Rutina mañanera',
+    tipo: 'manana',
+    duracion: 10,
+    intro: 'Nada más levantarte, antes del café. 1 vuelta mínimo; 2 si tienes tiempo. Sube 5 s la plancha cada semana.',
+    bloques: [
+      {
+        titulo: 'Circuito (1-2 vueltas)',
+        ejercicios: [
+          { n: 'Rotación externa con banda (o brazos en W contra la pared)', series: 1, reps: '15', desc: '—', nota: 'Despierta el hombro' },
+          { n: 'Sentadilla sin peso', series: 1, reps: '15', desc: '—', nota: '' },
+          { n: 'Flexiones inclinadas (encimera o sofá)', series: 1, reps: '10-15', desc: '—', nota: 'Cuando hagas 15 fáciles, más bajas' },
+          { n: 'Puente de glúteo', series: 1, reps: '15', desc: '—', nota: '' },
+          { n: 'Bird dog', series: 1, reps: '8/lado', desc: '—', nota: '' },
+          { n: 'Plancha', series: 1, reps: '30-45 s', desc: '—', nota: 'Respira normal, no aguantes el aire' }
+        ]
+      }
+    ],
+    aviso: ''
+  },
+  casaA: {
+    nombre: 'Casa · Empuje y brazos + caminar',
+    tipo: 'casa',
+    duracion: 55,
+    intro: 'Calistenia en casa (25 min) y caminar 30 min, antes o después. Con banda elástica, una silla y una mochila con peso.',
+    bloques: [
+      {
+        titulo: 'Calistenia en casa',
+        ejercicios: [
+          { n: 'Flexiones (inclinadas si hace falta)', series: 4, reps: 'máx − 2', desc: '90 s', nota: 'Cuerpo en bloque, pecho a 1 puño del apoyo' },
+          { n: 'Fondos en silla (tríceps)', series: 3, reps: '10', desc: '60 s', nota: 'Si molesta el hombro, baja menos' },
+          { n: 'Elevaciones laterales con banda o botellas', series: 3, reps: '15', desc: '45 s', nota: 'Lento, hasta la altura del hombro' },
+          { n: 'Curl de bíceps con banda o mochila', series: 3, reps: '12-15', desc: '45 s', nota: '' },
+          { n: 'Patada de tríceps con banda', series: 3, reps: '15', desc: '45 s', nota: '' },
+          { n: 'Plancha con toque de hombro', series: 3, reps: '10/lado', desc: '45 s', nota: 'Cadera quieta' }
+        ]
+      },
+      {
+        titulo: 'Caminar',
+        ejercicios: [
+          { n: 'Caminar a buen paso', series: 1, reps: '30 min', desc: '—', nota: 'Con el perro cuenta' }
+        ]
+      }
+    ],
+    tension: true,
+    aviso: ''
+  },
+  casaB: {
+    nombre: 'Casa · Tirón, piernas y core + caminar',
+    tipo: 'casa',
+    duracion: 60,
+    intro: 'Calistenia en casa (30 min) y caminar 30 min. Si pones la barra, las dominadas entran aquí.',
+    bloques: [
+      {
+        titulo: 'Calistenia en casa',
+        ejercicios: [
+          { n: 'Dominadas con banda o negativas (barra) · si no: remo bajo una mesa', series: 3, reps: '5-8', desc: '90 s', nota: 'Negativas: sube con salto, baja en 4 s' },
+          { n: 'Remo con banda', series: 3, reps: '15', desc: '60 s', nota: 'Junta escápulas' },
+          { n: 'Sentadilla búlgara (pie atrás en silla)', series: 3, reps: '10/pierna', desc: '60 s', nota: '' },
+          { n: 'Puente de glúteo a una pierna', series: 3, reps: '10/lado', desc: '45 s', nota: '' },
+          { n: 'Curl de bíceps con banda', series: 2, reps: '15', desc: '45 s', nota: '' },
+          { n: 'Dead bug', series: 3, reps: '10/lado', desc: '30 s', nota: '' },
+          { n: 'Plancha lateral', series: 2, reps: '25 s/lado', desc: '30 s', nota: '' }
+        ]
+      },
+      {
+        titulo: 'Caminar',
+        ejercicios: [
+          { n: 'Caminar a buen paso', series: 1, reps: '30 min', desc: '—', nota: '' }
+        ]
+      }
+    ],
+    tension: true,
     aviso: ''
   },
   caminar40: {
@@ -356,10 +458,10 @@ const PHASES = [
     nombre: 'Fase 1 · Arranque',
     desde: '2026-12-09',
     hasta: '2026-12-22',
-    objetivo: 'Crear el hábito: caminar a diario, 3 sesiones a la semana y bajar el alcohol.',
+    objetivo: 'Crear el hábito: rutina mañanera diaria, 2 días de gimnasio, 2 de calistenia en casa, piscina y bajar el alcohol.',
     kcal: 2300,
     prot: 140,
-    semana: { 1: 'gymA', 2: 'caminar40', 3: 'piscinaSuave', 4: 'caminar40', 5: 'gymA', 6: 'piscinaLarga', 0: 'descanso' },
+    semana: { 1: 'gymA', 2: 'casaA', 3: 'piscinaSuave', 4: 'casaB', 5: 'gymA', 6: 'piscinaLarga', 0: 'descanso' },
     alcohol: { 1: 0, 2: 0, 3: 0, 4: 3, 5: 3, 6: 3, 0: 3 },
     notaMenu: 'Todavía sin dieta estricta: sigue el menú como guía. El margen hasta tu objetivo es para las bebidas de los días que tocan.'
   },
@@ -371,7 +473,7 @@ const PHASES = [
     objetivo: 'Disfrutar los días fuertes sin perder el hábito. Objetivo: salir de Navidad con +1 kg como mucho.',
     kcal: 2500,
     prot: 140,
-    semana: { 1: 'gymCorto', 2: 'caminar40', 3: 'piscinaSuave', 4: 'caminar40', 5: 'gymCorto', 6: 'caminar60', 0: 'descanso' },
+    semana: { 1: 'gymCorto', 2: 'casaA', 3: 'piscinaSuave', 4: 'casaB', 5: 'gymCorto', 6: 'caminar60', 0: 'descanso' },
     alcohol: { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 0: 2 },
     diasEspeciales: ['2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01', '2027-01-05', '2027-01-06'],
     notaMenu: 'Días normales: menú del plan. Días especiales: disfruta con las reglas de abajo.'
@@ -384,7 +486,7 @@ const PHASES = [
     objetivo: '12 semanas de déficit moderado con mucha proteína, fuerza y natación. Medimos por la cintura.',
     kcal: 1950,
     prot: 150,
-    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'caminar60core', 5: 'gymA3', 6: 'piscinaLarga', 0: 'descanso' },
+    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'casaB', 5: 'gymA3', 6: 'piscinaLarga', 0: 'descanso' },
     alcohol: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 2, 6: 2, 0: 0 },
     notaMenu: 'Déficit de unos 500 kcal al día. Las bebidas del fin de semana cuentan dentro del objetivo.'
   },
@@ -396,7 +498,7 @@ const PHASES = [
     objetivo: 'Mantener lo conseguido y seguir fuerte.',
     kcal: 2250,
     prot: 140,
-    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'caminar60core', 5: 'gymA3', 6: 'piscinaLarga', 0: 'descanso' },
+    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'casaB', 5: 'gymA3', 6: 'piscinaLarga', 0: 'descanso' },
     alcohol: { 1: 0, 2: 0, 3: 0, 4: 2, 5: 2, 6: 3, 0: 0 },
     notaMenu: 'Vuelta a mantenimiento: algo más de margen, mismos hábitos.'
   }
@@ -470,6 +572,7 @@ const Plan = {
       especial,
       sessionId,
       session,
+      manana: SESSIONS.manana,
       avisos,
       limiteAlcohol,
       comidas,
