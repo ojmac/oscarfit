@@ -1,0 +1,511 @@
+/* plan.js — Plan de Oscar por fases: entrenos, menús, límites de alcohol y objetivos.
+   Todo el "qué toca hoy" sale de aquí. Para cambiar el plan, se toca solo este archivo. */
+
+function localDateStr(d = new Date()) {
+  const z = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+}
+
+function parseLocalDate(str) {
+  const [y, m, d] = str.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function addDays(str, n) {
+  const d = parseLocalDate(str);
+  d.setDate(d.getDate() + n);
+  return localDateStr(d);
+}
+
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+/* ---------------- BEBIDAS ---------------- */
+
+const DRINKS = {
+  cerveza: { label: 'Cerveza (tercio)', icon: '🍺', kcal: 140, alcohol: true },
+  cana:    { label: 'Caña', icon: '🍻', kcal: 90, alcohol: true },
+  vino:    { label: 'Copa de vino', icon: '🍷', kcal: 120, alcohol: true },
+  copa:    { label: 'Copa / cubata', icon: '🥃', kcal: 220, alcohol: true },
+  sin:     { label: 'Cerveza 0,0', icon: '🫗', kcal: 70, alcohol: false }
+};
+
+/* ---------------- SESIONES ---------------- */
+
+const CALENT_HOMBRO = {
+  titulo: 'Calentamiento (5-8 min)',
+  ejercicios: [
+    { n: 'Bici o elíptica suave', series: 1, reps: '5 min', desc: '—', nota: 'Que te suba un poco el pulso' },
+    { n: 'Rotación externa con banda', series: 2, reps: '15', desc: '30 s', nota: 'Codo pegado al cuerpo. Protege el hombro' },
+    { n: 'Face pull con banda o polea', series: 2, reps: '15', desc: '30 s', nota: 'Tira hacia la frente, abre codos' }
+  ]
+};
+
+const NOTA_TENSION = 'Por la tensión: suelta el aire al empujar, nunca aguantes la respiración. Nada de press por encima de la cabeza de momento.';
+const NOTA_HOMBRO_PISCINA = 'Hombro: en crol no cruces la mano por delante de la cabeza al entrar en el agua. Si molesta más de 3/10, cambia a braza o espalda.';
+
+const SESSIONS = {
+  gymA: {
+    nombre: 'Gimnasio · Fuerza A',
+    tipo: 'gym',
+    duracion: 45,
+    intro: 'Cuerpo completo con máquinas y mancuernas. Peso con el que acabes cada serie con 2 repeticiones en reserva.',
+    bloques: [
+      CALENT_HOMBRO,
+      {
+        titulo: 'Fuerza',
+        ejercicios: [
+          { n: 'Goblet squat o prensa', series: 3, reps: '12', desc: '90 s', nota: 'Baja controlado, rodillas en línea con los pies' },
+          { n: 'Remo en máquina o polea baja', series: 3, reps: '12', desc: '90 s', nota: 'Saca pecho, junta escápulas' },
+          { n: 'Press de pecho en máquina', series: 3, reps: '10', desc: '90 s', nota: 'Si molesta el hombro, agarre neutro y menos recorrido' },
+          { n: 'Peso muerto rumano con mancuernas', series: 3, reps: '10', desc: '90 s', nota: 'Espalda neutra, cadera atrás' },
+          { n: 'Plancha', series: 3, reps: '30 s', desc: '45 s', nota: 'Glúteo apretado, sin hundir la lumbar' }
+        ]
+      }
+    ],
+    tension: true,
+    aviso: ''
+  },
+  gymA3: {
+    nombre: 'Gimnasio · Fuerza A (progresión)',
+    tipo: 'gym',
+    duracion: 55,
+    intro: 'Misma base que en diciembre, con una serie más. Cuando completes todas las series con buena técnica, sube un poco el peso.',
+    bloques: [
+      CALENT_HOMBRO,
+      {
+        titulo: 'Fuerza',
+        ejercicios: [
+          { n: 'Goblet squat o prensa', series: 4, reps: '10-12', desc: '90 s', nota: 'Sube peso cuando hagas 4×12' },
+          { n: 'Remo en máquina o polea baja', series: 4, reps: '10-12', desc: '90 s', nota: '' },
+          { n: 'Press de pecho en máquina', series: 3, reps: '10', desc: '90 s', nota: 'Agarre neutro si molesta el hombro' },
+          { n: 'Peso muerto rumano con mancuernas', series: 3, reps: '10', desc: '90 s', nota: '' },
+          { n: 'Paseo del granjero', series: 3, reps: '30 m', desc: '60 s', nota: 'Mancuernas pesadas, abdomen firme' },
+          { n: 'Plancha', series: 3, reps: '40 s', desc: '45 s', nota: '' }
+        ]
+      }
+    ],
+    tension: true,
+    aviso: ''
+  },
+  gymB: {
+    nombre: 'Gimnasio · Fuerza B',
+    tipo: 'gym',
+    duracion: 55,
+    intro: 'Complementa a la A: más pierna unilateral, espalda y core.',
+    bloques: [
+      CALENT_HOMBRO,
+      {
+        titulo: 'Fuerza',
+        ejercicios: [
+          { n: 'Zancadas con mancuernas', series: 3, reps: '10/pierna', desc: '90 s', nota: 'Paso largo, tronco recto' },
+          { n: 'Jalón al pecho', series: 3, reps: '12', desc: '90 s', nota: 'Barra al pecho, nunca tras la nuca' },
+          { n: 'Flexiones (inclinadas si hace falta)', series: 3, reps: 'máx − 2', desc: '90 s', nota: 'Manos en banco para empezar' },
+          { n: 'Puente de glúteo / hip thrust', series: 3, reps: '12', desc: '60 s', nota: 'Pausa de 1 s arriba' },
+          { n: 'Remo con mancuerna a una mano', series: 3, reps: '10/brazo', desc: '60 s', nota: '' },
+          { n: 'Dead bug', series: 3, reps: '10/lado', desc: '45 s', nota: 'Lumbar pegada al suelo' },
+          { n: 'Pallof press', series: 2, reps: '12/lado', desc: '45 s', nota: 'Antirrotación: core de verdad' }
+        ]
+      }
+    ],
+    tension: true,
+    aviso: ''
+  },
+  gymCorto: {
+    nombre: 'Circuito corto (Navidad)',
+    tipo: 'gym',
+    duracion: 25,
+    intro: 'Mantener el hábito con poco tiempo. 3 vueltas, 60 s de descanso entre vueltas. Se puede hacer en casa.',
+    bloques: [
+      {
+        titulo: 'Circuito × 3 vueltas',
+        ejercicios: [
+          { n: 'Sentadilla (goblet o sin peso)', series: 3, reps: '15', desc: '—', nota: '' },
+          { n: 'Remo (máquina, banda o mancuerna)', series: 3, reps: '12', desc: '—', nota: '' },
+          { n: 'Flexiones inclinadas', series: 3, reps: '10', desc: '—', nota: '' },
+          { n: 'Puente de glúteo', series: 3, reps: '15', desc: '—', nota: '' },
+          { n: 'Plancha', series: 3, reps: '30 s', desc: '60 s', nota: 'Descanso al final de cada vuelta' }
+        ]
+      }
+    ],
+    tension: true,
+    aviso: ''
+  },
+  piscinaSuave: {
+    nombre: 'Piscina · Suave y técnica',
+    tipo: 'piscina',
+    hombro: true,
+    duracion: 30,
+    metros: 900,
+    intro: 'Volver a coger sensaciones sin forzar el hombro. Ritmo cómodo: podrías hablar.',
+    bloques: [
+      {
+        titulo: 'Sesión (~900 m)',
+        ejercicios: [
+          { n: 'Calentamiento braza / espalda', series: 1, reps: '200 m', desc: '30 s', nota: 'Muy suave' },
+          { n: 'Crol técnico', series: 4, reps: '50 m', desc: '30 s', nota: 'Mano a la anchura del hombro, gira el cuerpo, respira a los dos lados' },
+          { n: 'Mixto cómodo (crol/braza)', series: 1, reps: '400 m', desc: '30 s', nota: 'Si duele el hombro → braza o espalda' },
+          { n: 'Vuelta a la calma espalda', series: 1, reps: '100 m', desc: '—', nota: '' }
+        ]
+      }
+    ],
+    aviso: ''
+  },
+  piscinaTecnica: {
+    nombre: 'Piscina · Técnica + resistencia',
+    tipo: 'piscina',
+    hombro: true,
+    duracion: 40,
+    metros: 1200,
+    intro: 'Mejorar el crol para que el hombro deje de sufrir y aguantar más.',
+    bloques: [
+      {
+        titulo: 'Sesión (~1.200 m)',
+        ejercicios: [
+          { n: 'Calentamiento mixto', series: 1, reps: '200 m', desc: '30 s', nota: '' },
+          { n: 'Crol con brazo alternado (catch-up)', series: 6, reps: '50 m', desc: '30 s', nota: 'Una mano espera a la otra delante' },
+          { n: 'Crol ritmo cómodo', series: 4, reps: '100 m', desc: '30 s', nota: 'Respiración cada 3 brazadas' },
+          { n: 'Pies con tabla', series: 4, reps: '50 m', desc: '30 s', nota: '' },
+          { n: 'Vuelta a la calma espalda/braza', series: 1, reps: '100 m', desc: '—', nota: '' }
+        ]
+      }
+    ],
+    aviso: ''
+  },
+  piscinaLarga: {
+    nombre: 'Piscina · Tirada continua',
+    tipo: 'piscina',
+    hombro: true,
+    duracion: 45,
+    metros: 1300,
+    intro: 'Nadar seguido a ritmo cómodo. Es la sesión que más grasa quema sin castigar.',
+    bloques: [
+      {
+        titulo: 'Sesión (~1.300 m)',
+        ejercicios: [
+          { n: 'Calentamiento', series: 1, reps: '200 m', desc: '30 s', nota: '' },
+          { n: 'Continuo mixto sin parar', series: 1, reps: '1.000 m', desc: '—', nota: 'Si necesitas parar, para 20 s y sigue' },
+          { n: 'Vuelta a la calma', series: 1, reps: '100 m', desc: '—', nota: '' }
+        ]
+      }
+    ],
+    aviso: ''
+  },
+  caminar40: {
+    nombre: 'Caminar 40 min',
+    tipo: 'caminar',
+    duracion: 40,
+    intro: 'A buen paso: que respires más fuerte, pero puedas hablar. Con el perro cuenta.',
+    bloques: [],
+    aviso: ''
+  },
+  caminar60: {
+    nombre: 'Caminata larga 60 min',
+    tipo: 'caminar',
+    duracion: 60,
+    intro: 'Paseo largo a ritmo vivo. Si hay cuestas, mejor.',
+    bloques: [],
+    aviso: ''
+  },
+  caminar60core: {
+    nombre: 'Caminar 50 min + core',
+    tipo: 'caminar',
+    duracion: 65,
+    intro: 'Caminata a buen paso y, al volver, 10 minutos de core en casa.',
+    bloques: [
+      {
+        titulo: 'Core en casa (2 vueltas)',
+        ejercicios: [
+          { n: 'Dead bug', series: 2, reps: '10/lado', desc: '30 s', nota: '' },
+          { n: 'Bird dog', series: 2, reps: '10/lado', desc: '30 s', nota: '' },
+          { n: 'Plancha lateral', series: 2, reps: '25 s/lado', desc: '30 s', nota: '' },
+          { n: 'Plancha', series: 2, reps: '40 s', desc: '30 s', nota: '' }
+        ]
+      }
+    ],
+    aviso: ''
+  },
+  caminarFiesta: {
+    nombre: 'Día especial · Caminata por la mañana',
+    tipo: 'caminar',
+    duracion: 45,
+    intro: 'Hoy toca disfrutar. 45 minutos andando por la mañana y a la mesa sin culpa.',
+    bloques: [],
+    aviso: ''
+  },
+  descanso: {
+    nombre: 'Descanso',
+    tipo: 'descanso',
+    duracion: 10,
+    intro: 'Descanso de verdad. Opcional: 10 min de movilidad.',
+    bloques: [
+      {
+        titulo: 'Movilidad opcional',
+        ejercicios: [
+          { n: 'Rotación externa con banda', series: 2, reps: '15', desc: '30 s', nota: '' },
+          { n: 'Gato-camello', series: 2, reps: '10', desc: '—', nota: '' },
+          { n: 'Estiramiento de pectoral en pared', series: 2, reps: '30 s/lado', desc: '—', nota: '' }
+        ]
+      }
+    ],
+    aviso: ''
+  }
+};
+
+/* ---------------- MENÚS ---------------- */
+// Menú base (~1.850-1.950 kcal, ~135-150 g proteína). En Fase 1 el margen hasta 2.300 kcal es para las cervezas de los días que tocan.
+// Índice = día de la semana (0 = domingo).
+
+const DESAYUNOS = {
+  A: { plato: 'Café con leche desnatada + tostada integral con tomate y 40 g de jamón serrano', kcal: 320, prot: 22 },
+  B: { plato: 'Café con leche desnatada + 2 huevos revueltos + 1 tostada', kcal: 380, prot: 24 },
+  C: { plato: 'Café + skyr o yogur griego 0% (250 g) + 30 g de avena + fruta', kcal: 340, prot: 28 }
+};
+
+const MENU_SEMANA = {
+  1: { des: 'A', comida: { plato: 'Lentejas con verduras (sin chorizo), 1 plato + ensalada con 1 lata de atún', kcal: 680, prot: 48 },
+       cena: { plato: 'Tortilla francesa de 2 huevos + 50 g de jamón + ensalada', kcal: 400, prot: 33 } },
+  2: { des: 'B', comida: { plato: 'Pollo a la plancha o asado (200 g) + patata asada mediana + ensalada', kcal: 620, prot: 52 },
+       cena: { plato: 'Salmón a la plancha (150 g) + verduras salteadas', kcal: 450, prot: 32 } },
+  3: { des: 'C', comida: { plato: 'Judías blancas estofadas con verduras (1 plato) + merluza a la plancha (150 g)', kcal: 650, prot: 45 },
+       cena: { plato: 'Revuelto de gambas y setas (2 huevos + 100 g gambas) + tomate aliñado', kcal: 380, prot: 35 } },
+  4: { des: 'A', comida: { plato: 'Pasta integral (80 g en crudo) con atún, tomate y verduras', kcal: 620, prot: 38 },
+       cena: { plato: 'Consomé + pechuga de pavo a la plancha (150 g) + verduras', kcal: 360, prot: 42 } },
+  5: { des: 'B', comida: { plato: 'Cocido: sopa + 1 cazo de garbanzos + pollo y ternera magra (sin tocino, chorizo ni morcilla)', kcal: 700, prot: 45 },
+       cena: { plato: 'Tapas a la plancha: pulpo, gambas o calamar + pimientos asados (nada de fritos ni pan)', kcal: 450, prot: 35 } },
+  6: { des: 'C', comida: { plato: 'Higaditos encebollados (150 g) + arroz (60 g en crudo) + ensalada', kcal: 600, prot: 40 },
+       cena: { plato: 'Ensalada de atún, huevo cocido y garbanzos', kcal: 450, prot: 35 } },
+  0: { des: 'A', comida: { plato: 'Asado (pollo o cordero magro, 150 g sin piel ni grasa) + verduras al horno', kcal: 650, prot: 42 },
+       cena: { plato: 'Consomé + tortilla francesa de 2 huevos o queso fresco batido con fruta', kcal: 320, prot: 25 } }
+};
+
+const SNACKS = [
+  { momento: 'Media mañana', plato: 'Fruta + 20 g de nueces', kcal: 200, prot: 5 },
+  { momento: 'Merienda', plato: 'Skyr o queso fresco batido 0% (250 g) + fruta', kcal: 220, prot: 25 }
+];
+
+const REGLAS_DIA_ESPECIAL = [
+  'Desayuna normal y no llegues a la comida en ayunas: luego se come el doble.',
+  'Entrantes: elige 2-3 cosas que de verdad te gusten en vez de picar de todo.',
+  'Proteína primero (marisco, carne, pescado), pan y fritos después.',
+  'Un vaso de agua entre copa y copa.',
+  'Al día siguiente: comida normal del plan, sin compensar con ayuno.'
+];
+
+/* ---------------- LISTA DE LA COMPRA ---------------- */
+// Cantidades para 1 persona y 1 semana del menú base (Fase 3 · enero).
+
+const SHOPPING_LIST = [
+  { cat: 'Carnicería y charcutería', items: [
+    'Pollo (pechuga o contramuslo sin piel) · 600 g',
+    'Pechuga de pavo en filetes · 300 g',
+    'Ternera magra para el cocido · 200 g',
+    'Cordero magro o pollo para el asado · 300 g',
+    'Higaditos (pollo o cordero) · 150 g',
+    'Jamón serrano en lonchas · 200 g'
+  ] },
+  { cat: 'Pescadería', items: [
+    'Salmón · 150 g',
+    'Merluza · 150 g',
+    'Gambas peladas · 250 g',
+    'Pulpo cocido o calamar · 150 g'
+  ] },
+  { cat: 'Huevos y lácteos', items: [
+    'Huevos · 1 docena',
+    'Leche desnatada · 2 L',
+    'Skyr o yogur griego 0% · 1 kg',
+    'Queso fresco batido 0% · 1,5 kg'
+  ] },
+  { cat: 'Legumbres y despensa', items: [
+    'Lentejas (secas 100 g o 1 bote)',
+    'Judías blancas · 1 bote',
+    'Garbanzos · 2 botes',
+    'Pasta integral · 500 g (dura varias semanas)',
+    'Arroz · 1 kg (dura varias semanas)',
+    'Copos de avena · 500 g',
+    'Pan integral · 1 hogaza (congela en rebanadas)',
+    'Atún al natural · 4 latas',
+    'Tomate triturado · 1 bote',
+    'Consomé · 2 briks',
+    'Nueces · 150 g',
+    'Aceite de oliva virgen extra (si queda poco)'
+  ] },
+  { cat: 'Fruta y verdura', items: [
+    'Fruta variada · 14 piezas (2 al día)',
+    'Tomates · 6',
+    'Lechuga o mezcla de ensalada · 3 bolsas',
+    'Cebollas · 3',
+    'Pimientos rojos · 3',
+    'Setas o champiñones · 200 g',
+    'Calabacín · 2',
+    'Zanahorias · 4',
+    'Berenjena · 1',
+    'Patatas medianas · 2',
+    'Limones · 2 y ajos'
+  ] },
+  { cat: 'Bebida', items: [
+    'Cerveza 0,0 · pack de 6 (para los días sin alcohol)',
+    'Agua con gas o infusiones (para la hora de las cañas)'
+  ] }
+];
+
+/* ---------------- FASES ---------------- */
+
+const PHASES = [
+  {
+    id: 'f1',
+    nombre: 'Fase 1 · Arranque',
+    desde: '2026-12-09',
+    hasta: '2026-12-22',
+    objetivo: 'Crear el hábito: caminar a diario, 3 sesiones a la semana y bajar el alcohol.',
+    kcal: 2300,
+    prot: 140,
+    semana: { 1: 'gymA', 2: 'caminar40', 3: 'piscinaSuave', 4: 'caminar40', 5: 'gymA', 6: 'piscinaLarga', 0: 'descanso' },
+    alcohol: { 1: 0, 2: 0, 3: 0, 4: 3, 5: 3, 6: 3, 0: 3 },
+    notaMenu: 'Todavía sin dieta estricta: sigue el menú como guía. El margen hasta tu objetivo es para las bebidas de los días que tocan.'
+  },
+  {
+    id: 'f2',
+    nombre: 'Fase 2 · Navidad con cabeza',
+    desde: '2026-12-23',
+    hasta: '2027-01-06',
+    objetivo: 'Disfrutar los días fuertes sin perder el hábito. Objetivo: salir de Navidad con +1 kg como mucho.',
+    kcal: 2500,
+    prot: 140,
+    semana: { 1: 'gymCorto', 2: 'caminar40', 3: 'piscinaSuave', 4: 'caminar40', 5: 'gymCorto', 6: 'caminar60', 0: 'descanso' },
+    alcohol: { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 0: 2 },
+    diasEspeciales: ['2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01', '2027-01-05', '2027-01-06'],
+    notaMenu: 'Días normales: menú del plan. Días especiales: disfruta con las reglas de abajo.'
+  },
+  {
+    id: 'f3',
+    nombre: 'Fase 3 · Dieta & Disciplina',
+    desde: '2027-01-07',
+    hasta: '2027-04-04',
+    objetivo: '12 semanas de déficit moderado con mucha proteína, fuerza y natación. Medimos por la cintura.',
+    kcal: 1950,
+    prot: 150,
+    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'caminar60core', 5: 'gymA3', 6: 'piscinaLarga', 0: 'descanso' },
+    alcohol: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 2, 6: 2, 0: 0 },
+    notaMenu: 'Déficit de unos 500 kcal al día. Las bebidas del fin de semana cuentan dentro del objetivo.'
+  },
+  {
+    id: 'f4',
+    nombre: 'Mantenimiento',
+    desde: '2027-04-05',
+    hasta: '2099-12-31',
+    objetivo: 'Mantener lo conseguido y seguir fuerte.',
+    kcal: 2250,
+    prot: 140,
+    semana: { 1: 'gymA3', 2: 'piscinaTecnica', 3: 'gymB', 4: 'caminar60core', 5: 'gymA3', 6: 'piscinaLarga', 0: 'descanso' },
+    alcohol: { 1: 0, 2: 0, 3: 0, 4: 2, 5: 2, 6: 3, 0: 0 },
+    notaMenu: 'Vuelta a mantenimiento: algo más de margen, mismos hábitos.'
+  }
+];
+
+const MENU_BASE_KCAL = 1950;
+
+const Plan = {
+  profile: null,
+
+  phaseFor(dateStr) {
+    if (dateStr < PHASES[0].desde) return { ...PHASES[0], previa: true };
+    return PHASES.find((p) => dateStr >= p.desde && dateStr <= p.hasta) || PHASES[PHASES.length - 1];
+  },
+
+  // Objetivos de kcal/proteína: fijos (plan de Oscar) o calculados por persona (Mifflin-St Jeor × 1,45)
+  targets(phase) {
+    const p = this.profile;
+    if (!p || p.objetivosFijos || !p.edad || !p.pesoInicial || !p.altura) return { kcal: phase.kcal, prot: phase.prot };
+    const bmr = 10 * p.pesoInicial + 6.25 * p.altura * 100 - 5 * p.edad + (p.sexo === 'm' ? -161 : 5);
+    const tdee = bmr * 1.45;
+    const factor = { f1: 0.92, f2: 1, f3: 0.8, f4: 0.95 }[phase.id] ?? 1; // déficit máx. 20 %
+    const min = p.sexo === 'm' ? 1500 : 1700;
+    const kcal = Math.max(min, Math.round((tdee * factor) / 50) * 50);
+    const prot = Math.round((1.8 * (p.pesoObjetivo || p.pesoInicial)) / 5) * 5;
+    return { kcal, prot };
+  },
+
+  // Factor para escalar las raciones del menú base (pensado para ~1.950 kcal)
+  portionFactor() {
+    const p = this.profile;
+    if (!p || p.objetivosFijos) return 1;
+    const f3 = PHASES.find((x) => x.id === 'f3');
+    const f = this.targets(f3).kcal / MENU_BASE_KCAL;
+    return Math.round(Math.max(0.65, Math.min(1.3, f)) * 20) / 20;
+  },
+
+  isEspecial(dateStr) {
+    const p = this.phaseFor(dateStr);
+    return !!(p.diasEspeciales && p.diasEspeciales.includes(dateStr));
+  },
+
+  dayPlan(dateStr = localDateStr()) {
+    const phase = this.phaseFor(dateStr);
+    const dow = parseLocalDate(dateStr).getDay();
+    const especial = this.isEspecial(dateStr);
+    const sessionId = especial ? 'caminarFiesta' : phase.semana[dow];
+    const session = SESSIONS[sessionId];
+    const limiteAlcohol = especial ? null : phase.alcohol[dow];
+    const { kcal, prot } = this.targets(phase);
+    const f = this.portionFactor();
+    const scale = (c) => (f === 1 ? c : { ...c, kcal: Math.round(c.kcal * f / 10) * 10, prot: Math.round(c.prot * f) });
+    const m = MENU_SEMANA[dow];
+    const comidas = especial ? [] : [
+      { momento: 'Desayuno', ...DESAYUNOS[m.des] },
+      SNACKS[0],
+      { momento: 'Comida', ...m.comida },
+      SNACKS[1],
+      { momento: 'Cena', ...m.cena }
+    ].map(scale);
+    const p = this.profile || {};
+    const avisos = [];
+    if (session.aviso) avisos.push(session.aviso);
+    if (session.tension && p.avisoTension) avisos.push(NOTA_TENSION);
+    if (session.hombro && p.avisoHombro) avisos.push(NOTA_HOMBRO_PISCINA);
+    return {
+      date: dateStr,
+      dow,
+      diaNombre: DIAS[dow],
+      phase,
+      especial,
+      sessionId,
+      session,
+      avisos,
+      limiteAlcohol,
+      comidas,
+      factorRaciones: f,
+      reglas: especial ? REGLAS_DIA_ESPECIAL : [],
+      kcal,
+      prot
+    };
+  },
+
+  weekPlan(fromStr = localDateStr()) {
+    const d = parseLocalDate(fromStr);
+    const offset = (d.getDay() + 6) % 7; // lunes = 0
+    const monday = addDays(fromStr, -offset);
+    return Array.from({ length: 7 }, (_, i) => this.dayPlan(addDays(monday, i)));
+  },
+
+  phaseProgress(dateStr = localDateStr()) {
+    const p = this.phaseFor(dateStr);
+    if (p.previa) return { dia: 0, total: 0 };
+    const total = Math.round((parseLocalDate(p.hasta) - parseLocalDate(p.desde)) / 86400000) + 1;
+    const dia = Math.round((parseLocalDate(dateStr) - parseLocalDate(p.desde)) / 86400000) + 1;
+    return { dia, total: total > 400 ? 0 : total };
+  },
+
+  SESSIONS,
+  PHASES,
+  SHOPPING_LIST,
+  MENU_SEMANA,
+  DESAYUNOS,
+  SNACKS,
+  DRINKS,
+  DIAS
+};
+
+window.Plan = Plan;
+window.localDateStr = localDateStr;
+window.addDays = addDays;
+window.parseLocalDate = parseLocalDate;

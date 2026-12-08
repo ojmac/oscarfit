@@ -1,7 +1,7 @@
 /* router.js — Navegación entre secciones (SPA simple, sin dependencias) */
 
 const Router = {
-  current: 'dashboard',
+  current: 'hoy',
 
   init() {
     document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -9,12 +9,12 @@ const Router = {
     });
 
     window.addEventListener('hashchange', () => {
-      const section = location.hash.replace('#', '') || 'dashboard';
+      const section = location.hash.replace('#', '') || 'hoy';
       Router.show(section);
     });
 
-    const initial = location.hash.replace('#', '') || 'dashboard';
-    Router.go(initial);
+    const initial = location.hash.replace('#', '') || 'hoy';
+    Router.show(initial);
   },
 
   go(section) {
@@ -22,6 +22,8 @@ const Router = {
   },
 
   show(section) {
+    if (!document.getElementById(`section-${section}`)) section = 'hoy';
+    window.scrollTo(0, 0);
     document.querySelectorAll('.section').forEach((el) => {
       el.classList.toggle('active', el.id === `section-${section}`);
     });

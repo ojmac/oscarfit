@@ -39,8 +39,16 @@ ALLOWED_ORIGIN = "https://tuusuario.github.io"
 y vuelve a desplegar con `wrangler deploy`.
 
 ## 6. Conectar la PWA con el Worker
-En `js/coach.js`, cambia la constante `COACH_ENDPOINT` por la URL de tu Worker
-(la del paso 3).
+En la app: **Ajustes → Coach IA → URL del Worker** (o en la pestaña Coach la primera vez)
+y pega la URL del paso 3.
+
+## 7. Actualizar el Worker (v3: fotos y contexto completo)
+Cada vez que cambie `coach-worker.js`, desde la carpeta `worker/`:
+```bash
+wrangler deploy
+```
+La API key ya guardada se mantiene. El plan (entrenos, menús, límites) vive en
+`js/plan.js` dentro de la app, así que cambiar el plan no obliga a redesplegar.
 
 ## Coste
 El plan gratuito de Cloudflare Workers incluye 100.000 peticiones/día.

@@ -2,20 +2,28 @@
 
 const XP_RULES = {
   KM_NADADO: 100,
-  ENTRENO_CALISTENIA: 150,
-  DIA_SIN_FUMAR: 50,
+  ENTRENO_CALISTENIA: 50,
+  SESION_PLAN: 150,
+  DIA_SIN_ALCOHOL: 50,
+  DIA_PERFECTO: 100,
   PROTEINA_OBJETIVO: 30,
   SUENO_7H: 20
 };
 
 const ACHIEVEMENTS_CATALOG = [
+  { id: 'first_session', label: 'Primera sesión del plan', check: (s) => s.sesiones >= 1 },
+  { id: 'sessions_10', label: '10 sesiones completadas', check: (s) => s.sesiones >= 10 },
+  { id: 'sessions_50', label: '50 sesiones completadas', check: (s) => s.sesiones >= 50 },
   { id: 'swim_10k', label: '10 km nadados', check: (s) => s.totalKm >= 10 },
   { id: 'swim_50k', label: '50 km nadados', check: (s) => s.totalKm >= 50 },
-  { id: 'no_smoke_30', label: '30 días sin tabaco', check: (s) => s.diasSinFumar >= 30 },
-  { id: 'no_smoke_90', label: '90 días sin tabaco', check: (s) => s.diasSinFumar >= 90 },
-  { id: 'pushups_100', label: '100 flexiones acumuladas', check: (s) => s.totalFlexiones >= 100 },
+  { id: 'noalc_7', label: '7 días sin alcohol (acumulados)', check: (s) => s.diasSinAlcohol >= 7 },
+  { id: 'noalc_30', label: '30 días sin alcohol (acumulados)', check: (s) => s.diasSinAlcohol >= 30 },
+  { id: 'cintura_5', label: '−5 cm de cintura', check: (s) => s.cmPerdidos >= 5 },
+  { id: 'cintura_10', label: '−10 cm de cintura', check: (s) => s.cmPerdidos >= 10 },
+  { id: 'cintura_obj', label: 'Cintura objetivo alcanzada', check: (s) => s.cinturaObjetivo },
   { id: 'weight_5', label: '5 kg perdidos', check: (s) => s.kgPerdidos >= 5 },
-  { id: 'weight_9', label: 'Objetivo alcanzado (78 kg)', check: (s) => s.kgPerdidos >= 9 }
+  { id: 'weight_obj', label: 'Peso objetivo alcanzado', check: (s) => s.pesoObjetivo },
+  { id: 'pushups_100', label: '100 flexiones acumuladas', check: (s) => s.totalFlexiones >= 100 }
 ];
 
 function xpForLevel(level) {

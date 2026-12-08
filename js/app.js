@@ -1,17 +1,34 @@
-/* app.js — Lógica principal de Oscar Fit 78 */
+/* app.js — Lógica principal de Oscar Fit 78 (v3: plan por fases) */
 
-const PROFILE_DEFAULT = {
+const PLAN_VERSION = 2;
+
+// Perfil preconfigurado de Oscar (botón "Soy Oscar" y migración de datos antiguos)
+const PROFILE_OSCAR = {
   id: 'main',
   nombre: 'Oscar',
+  sexo: 'h',
+  edad: 48,
   altura: 1.80,
-  pesoInicial: 87,
+  pesoInicial: 88.5,
   pesoObjetivo: 78,
-  fechaInicio: new Date().toISOString().slice(0, 10),
-  quitSmokingDate: null
+  cinturaInicial: 105,
+  cinturaObjetivo: 90,
+  fechaInicio: '2026-12-09',
+  medicacion: 'Losartán',
+  avisoTension: true,
+  avisoHombro: true,
+  objetivosFijos: true,
+  notasSalud: 'Tensión alta con losartán pautado (le cuesta tomarlo a diario). Molestia en hombro izquierdo nadando crol. Analítica pendiente para enero.',
+  quitSmokingDate: null,
+  planVersion: PLAN_VERSION
 };
 
 function todayStr() {
-  return new Date().toISOString().slice(0, 10);
+  return localDateStr();
+}
+
+function esc(str) {
+  return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 function showToast(msg) {
@@ -19,318 +36,577 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  showToast._t = setTimeout(() => el.classList.remove('show'), 2400);
 }
 
 function daysBetween(dateStr) {
   if (!dateStr) return 0;
-  const d1 = new Date(dateStr);
-  const d2 = new Date();
-  return Math.max(0, Math.floor((d2 - d1) / 86400000));
+  return Math.max(0, Math.floor((parseLocalDate(todayStr()) - parseLocalDate(dateStr)) / 86400000));
 }
 
-let charts = {};
+function pct(value, total) {
+  if (!total) return 0;
+  return Math.max(0, Math.min(100, (value / total) * 100));
+}
 
-function renderLineChart(canvasId, labels, data, label, color) {
+/* ---------------- IMÁGENES ---------------- */
+
+function compressImage(file, maxSize = 1024, quality = 0.75) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ---------------- CHARTS ---------------- */
+
+const charts = {};
+
+function renderChart(canvasId, type, labels, datasets) {
   const ctx = document.getElementById(canvasId);
   if (!ctx || typeof Chart === 'undefined') return;
   if (charts[canvasId]) charts[canvasId].destroy();
   charts[canvasId] = new Chart(ctx, {
-    type: 'line',
+    type,
     data: {
       labels,
-      datasets: [{
-        label,
-        data,
-        borderColor: color || '#38bdf8',
-        backgroundColor: 'rgba(56,189,248,0.15)',
+      datasets: datasets.map((d) => ({
         tension: 0.3,
-        fill: true,
-        pointRadius: 3
-      }]
+        pointRadius: 3,
+        borderWidth: 2,
+        ...d
+      }))
     },
     options: {
       responsive: true,
-      plugins: { legend: { display: false } },
+      plugins: { legend: { display: datasets.length > 1, labels: { color: '#94a3b8', boxWidth: 12 } } },
       scales: {
         x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
-        y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+        y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' }, beginAtZero: type === 'bar' }
       }
     }
   });
 }
 
+/* ---------------- DATOS ---------------- */
+
 async function getProfile() {
   let profile = await DB.get('profile', 'main');
-  if (!profile) {
-    profile = PROFILE_DEFAULT;
+  if (profile && profile.planVersion !== PLAN_VERSION) {
+    // Datos de la versión anterior (solo existían en el móvil de Oscar): migrar a su plan
+    profile = { ...profile, ...PROFILE_OSCAR, pesoObjetivo: profile.pesoObjetivo || PROFILE_OSCAR.pesoObjetivo };
     await DB.put('profile', profile);
   }
+  Plan.profile = profile || null;
   return profile;
 }
 
-async function ensureLatestWeight(profile) {
-  const logs = await DB.getAll('weightLogs');
-  logs.sort((a, b) => a.date.localeCompare(b.date));
-  const last = logs[logs.length - 1];
-  return last ? last.peso : profile.pesoInicial;
+async function saveProfile(profile) {
+  await DB.put('profile', profile);
+  Plan.profile = profile;
 }
 
-/* ---------------- DASHBOARD ---------------- */
+async function byDate(store, date) {
+  return (await DB.getAll(store)).filter((r) => r.date === date);
+}
 
-async function renderDashboard() {
-  const profile = await getProfile();
-  const pesoActual = await ensureLatestWeight(profile);
-  const imc = pesoActual / (profile.altura * profile.altura);
+async function latestWeight(profile) {
+  const logs = (await DB.getAll('weightLogs')).sort((a, b) => (a.date + (a.id || 0)).localeCompare(b.date + (b.id || 0)));
+  return logs.length ? logs[logs.length - 1].peso : profile.pesoInicial;
+}
 
-  const totalPerder = profile.pesoInicial - profile.pesoObjetivo;
-  const perdidoHasta = profile.pesoInicial - pesoActual;
-  const pct = totalPerder > 0 ? Math.min(100, Math.max(0, (perdidoHasta / totalPerder) * 100)) : 0;
+async function latestWaist(profile) {
+  const logs = (await DB.getAll('healthLogs')).filter((h) => h.cintura).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  return logs.length ? logs[logs.length - 1].cintura : profile.cinturaInicial;
+}
 
-  document.getElementById('dash-peso-actual').textContent = `${pesoActual.toFixed(1)} kg`;
-  document.getElementById('dash-peso-objetivo').textContent = `${profile.pesoObjetivo.toFixed(1)} kg`;
-  document.getElementById('dash-imc').textContent = imc.toFixed(1);
-  document.getElementById('dash-progress-bar').style.width = `${pct.toFixed(0)}%`;
-  document.getElementById('dash-progress-text').textContent = `${pct.toFixed(0)}% completado`;
-  document.getElementById('dash-sinfumar').textContent = `${daysBetween(profile.quitSmokingDate)} días`;
+function drinkInfo(d) {
+  return Plan.DRINKS[d.tipo || 'cerveza'] || Plan.DRINKS.cerveza;
+}
 
-  const swims = await DB.getAll('swimWorkouts');
-  const totalMetros = swims.reduce((sum, s) => sum + (s.metros || 0), 0);
-  document.getElementById('dash-km').textContent = `${(totalMetros / 1000).toFixed(1)} km`;
+async function drinksForDate(date) {
+  const list = await byDate('beers', date);
+  const alcoholicas = list.filter((d) => drinkInfo(d).alcohol).length;
+  const kcal = list.reduce((s, d) => s + (d.kcal ?? drinkInfo(d).kcal), 0);
+  return { list, alcoholicas, kcal };
+}
 
-  // Racha: días consecutivos con al menos un registro (peso o salud) hasta hoy
-  const weightDates = new Set((await DB.getAll('weightLogs')).map((w) => w.date));
-  const healthDates = new Set((await DB.getAll('healthLogs')).map((h) => h.date));
-  let racha = 0;
-  let cursor = new Date();
-  while (true) {
-    const ds = cursor.toISOString().slice(0, 10);
-    if (weightDates.has(ds) || healthDates.has(ds)) {
-      racha++;
-      cursor.setDate(cursor.getDate() - 1);
-    } else break;
+async function intakeForDate(date) {
+  const meals = await byDate('meals', date);
+  const drinks = await drinksForDate(date);
+  const kcalComida = meals.reduce((s, m) => s + (Number(m.kcal) || 0), 0);
+  const prot = meals.reduce((s, m) => s + (Number(m.prot) || 0), 0);
+  return { meals, kcalComida, kcalBebida: drinks.kcal, kcal: kcalComida + drinks.kcal, prot, drinks };
+}
+
+async function getChecklist(date) {
+  return (await DB.get('checklist', date)) || { date, losartan: false };
+}
+
+async function sessionsForDate(date) {
+  return byDate('sessions', date);
+}
+
+async function statusForDate(date) {
+  const plan = Plan.dayPlan(date);
+  const check = await getChecklist(date);
+  const sesiones = await sessionsForDate(date);
+  const intake = await intakeForDate(date);
+  const agua = (await byDate('water', date)).length;
+  const sesionHecha = plan.session.tipo === 'descanso' ? true : sesiones.length > 0;
+  const alcoholOk = plan.limiteAlcohol === null ? true : intake.drinks.alcoholicas <= plan.limiteAlcohol;
+  const protOk = intake.prot >= plan.prot * 0.9;
+  return {
+    plan, check, sesiones, intake, agua,
+    losartan: !!check.losartan,
+    sesionHecha, alcoholOk, protOk,
+    tieneMedicacion: !!(Plan.profile && Plan.profile.medicacion),
+    perfecto: (!(Plan.profile && Plan.profile.medicacion) || !!check.losartan) && sesionHecha && alcoholOk
+  };
+}
+
+async function hasAnyRecord(date) {
+  const stores = ['meals', 'beers', 'water', 'sessions', 'weightLogs', 'healthLogs'];
+  for (const s of stores) {
+    if ((await byDate(s, date)).length) return true;
   }
-  document.getElementById('dash-racha').textContent = `${racha} días`;
-
-  const logs = (await DB.getAll('weightLogs')).sort((a, b) => a.date.localeCompare(b.date));
-  renderLineChart('chart-dashboard-weight', logs.map((l) => l.date.slice(5)), logs.map((l) => l.peso), 'Peso (kg)');
+  const c = await DB.get('checklist', date);
+  return !!(c && c.losartan);
 }
 
-/* ---------------- NUTRICIÓN ---------------- */
+async function addMeal(meal) {
+  await DB.add('meals', { date: todayStr(), ts: Date.now(), ...meal });
+}
 
-async function renderNutricion() {
+window.AppData = { getProfile, intakeForDate, drinksForDate, statusForDate, sessionsForDate, latestWeight, latestWaist, addMeal, hasAnyRecord };
+
+/* ---------------- HOY ---------------- */
+
+async function renderHoy() {
   const today = todayStr();
-  const water = (await DB.getAll('water')).filter((w) => w.date === today);
-  const beers = (await DB.getAll('beers')).filter((b) => b.date === today);
-  document.getElementById('nutri-agua-hoy').textContent = water.length;
-  document.getElementById('nutri-cervezas-hoy').textContent = beers.length;
-}
+  const st = await statusForDate(today);
+  const { plan } = st;
+  const prog = Plan.phaseProgress(today);
 
-/* ---------------- NATACIÓN ---------------- */
+  const nombre = Plan.profile && Plan.profile.nombre ? ` · ${Plan.profile.nombre}` : '';
+  document.getElementById('hoy-titulo').textContent = `${plan.diaNombre} ${parseLocalDate(today).getDate()}${nombre}`;
+  document.getElementById('hoy-fase').textContent = plan.phase.nombre;
+  document.getElementById('hoy-fase-dia').textContent = plan.phase.previa
+    ? `Empieza el ${parseLocalDate(plan.phase.desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`
+    : (prog.total ? `Día ${prog.dia} de ${prog.total}` : 'En curso');
+  document.getElementById('hoy-fase-bar').style.width = `${prog.total ? pct(prog.dia, prog.total) : 0}%`;
+  document.getElementById('hoy-fase-objetivo').textContent = plan.phase.objetivo;
 
-const SWIM_PLAN = {
-  1: 'Resistencia',
-  2: 'Técnica + respiración',
-  3: 'Resistencia',
-  4: 'Descanso o paseo',
-  5: 'Series',
-  6: 'Tirada larga',
-  0: 'Descanso activo'
-};
+  // Checklist
+  const limTxt = plan.limiteAlcohol === null ? 'día especial, con cabeza' : (plan.limiteAlcohol === 0 ? 'hoy sin alcohol' : `máx. ${plan.limiteAlcohol}`);
+  const items = [
+    ...(st.tieneMedicacion ? [{ id: 'losartan', label: `💊 ${Plan.profile.medicacion}`, ok: st.losartan, manual: true }] : []),
+    { id: 'entreno', label: `🏋️ ${plan.session.tipo === 'descanso' ? 'Descanso' : plan.session.nombre}`, ok: st.sesionHecha && plan.session.tipo !== 'descanso', rest: plan.session.tipo === 'descanso' },
+    { id: 'alcohol', label: `🍺 Alcohol: ${st.intake.drinks.alcoholicas} (${limTxt})`, ok: st.alcoholOk, bad: !st.alcoholOk },
+    { id: 'prot', label: `🥩 Proteína ${st.intake.prot} / ${plan.prot} g`, ok: st.protOk },
+    { id: 'agua', label: `💧 Agua ${st.agua} / 8 vasos`, ok: st.agua >= 8 }
+  ];
+  document.getElementById('hoy-checklist').innerHTML = items.map((i) => `
+    <div class="check-item ${i.ok ? 'ok' : ''} ${i.bad ? 'bad' : ''} ${i.manual ? 'tappable' : ''}" data-check="${i.id}">
+      <span class="check-box">${i.bad ? '✕' : (i.ok ? '✓' : (i.rest ? '–' : ''))}</span>
+      <span>${esc(i.label)}</span>
+    </div>`).join('');
 
-async function renderNatacion() {
-  document.getElementById('swim-plan-hoy').textContent = SWIM_PLAN[new Date().getDay()];
-
-  const swims = (await DB.getAll('swimWorkouts')).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
-  const container = document.getElementById('swim-historial');
-  if (!swims.length) {
-    container.innerHTML = '<div class="placeholder">Sin sesiones registradas todavía.</div>';
-    return;
+  // Entreno
+  const ses = plan.session;
+  const hecho = st.sesiones.length > 0;
+  let resumen = `<div class="session-title">${esc(ses.nombre)}${hecho ? ' <span class="tag ok">Hecho</span>' : ''}</div>
+    <div class="stat-label">${ses.duracion} min${ses.metros ? ` · ~${ses.metros} m` : ''}</div>
+    <p class="session-intro">${esc(ses.intro)}</p>`;
+  const ejercicios = ses.bloques.flatMap((b) => b.ejercicios);
+  if (ejercicios.length) {
+    resumen += `<ul class="mini-list">${ejercicios.map((e) => `<li>${esc(e.n)} <span class="muted">${e.series}×${esc(e.reps)}</span></li>`).join('')}</ul>`;
   }
-  container.innerHTML = swims.map((s) => `
-    <div class="row">
-      <span>${s.tipo.replace('_', ' ')}</span>
-      <span class="muted">${s.metros} m · ${s.date}</span>
-    </div>
-  `).join('');
-}
+  document.getElementById('hoy-entreno').innerHTML = resumen;
+  document.getElementById('btn-hoy-ver-entreno').style.display = ses.tipo === 'descanso' && !ejercicios.length ? 'none' : 'block';
 
-/* ---------------- CALISTENIA ---------------- */
-
-async function renderCalistenia() {
-  const items = (await DB.getAll('calisthenicsWorkouts')).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
-  const container = document.getElementById('cal-historial');
-  if (!items.length) {
-    container.innerHTML = '<div class="placeholder">Sin registros todavía.</div>';
-    return;
+  // Menú
+  document.getElementById('hoy-menu-nota').textContent = plan.phase.notaMenu +
+    (plan.factorRaciones !== 1 ? ` Raciones al ${Math.round(plan.factorRaciones * 100)} % de lo indicado.` : '');
+  const menuEl = document.getElementById('hoy-menu');
+  if (plan.especial) {
+    menuEl.innerHTML = `<div class="special-day">🎄 Día especial: come a gusto.</div>` +
+      plan.reglas.map((r) => `<div class="row"><span>• ${esc(r)}</span></div>`).join('');
+  } else {
+    const comidos = st.intake.meals.filter((m) => m.fromPlan).map((m) => m.momento);
+    menuEl.innerHTML = plan.comidas.map((c, idx) => {
+      const done = comidos.includes(c.momento);
+      return `<div class="row meal-row ${done ? 'done' : ''}">
+        <div class="meal-info">
+          <div class="meal-moment">${esc(c.momento)} <span class="muted">${c.kcal} kcal · ${c.prot} g</span></div>
+          <div class="meal-desc">${esc(c.plato)}</div>
+        </div>
+        <button class="btn small ${done ? 'secondary' : ''}" data-plan-meal="${idx}">${done ? '✓' : 'Comido'}</button>
+      </div>`;
+    }).join('');
   }
-  container.innerHTML = items.map((i) => `
-    <div class="row">
-      <span>${i.ejercicio}</span>
-      <span class="muted">${i.reps} · ${i.date}</span>
-    </div>
-  `).join('');
+
+  // Bebidas
+  const lim = plan.limiteAlcohol;
+  const n = st.intake.drinks.alcoholicas;
+  const estado = document.getElementById('hoy-alcohol-estado');
+  if (lim === null) {
+    estado.className = 'drink-status';
+    estado.textContent = `Día especial: ${n} bebidas con alcohol. Agua entre copa y copa.`;
+  } else if (lim === 0) {
+    estado.className = `drink-status ${n > 0 ? 'bad' : 'ok'}`;
+    estado.textContent = n > 0 ? `Hoy tocaba sin alcohol y llevas ${n}. Mañana se vuelve al plan.` : 'Hoy toca día sin alcohol. Si apetece, 0,0.';
+  } else {
+    estado.className = `drink-status ${n > lim ? 'bad' : (n === lim ? 'warn' : 'ok')}`;
+    estado.textContent = n > lim ? `Te has pasado: ${n} de ${lim}.` : `${n} de ${lim} permitidas hoy.`;
+  }
+  document.getElementById('hoy-drink-buttons').innerHTML = Object.entries(Plan.DRINKS).map(([k, d]) =>
+    `<button class="btn secondary drink-btn" data-drink="${k}">${d.icon}<span>${esc(d.label)}</span></button>`).join('');
+  const dl = st.intake.drinks.list.sort((a, b) => b.ts - a.ts);
+  document.getElementById('hoy-drinks-list').innerHTML = dl.length
+    ? dl.map((d) => `<div class="row"><span>${drinkInfo(d).icon} ${esc(drinkInfo(d).label)}</span><span class="muted">${d.kcal ?? drinkInfo(d).kcal} kcal <button class="icon-btn" data-del-drink="${d.id}">✕</button></span></div>`).join('')
+    : '';
+
+  document.getElementById('hoy-agua').textContent = st.agua;
+
+  // Semana
+  const week = Plan.weekPlan(today);
+  const weekStatus = [];
+  for (const d of week) {
+    weekStatus.push(d.date <= today ? (await sessionsForDate(d.date)).length > 0 : false);
+  }
+  document.getElementById('hoy-semana').innerHTML = week.map((d, i) => `
+    <button class="week-day ${d.date === today ? 'today' : ''} ${weekStatus[i] ? 'done' : ''}" data-goto-day="${d.date}">
+      <span class="wd">${d.diaNombre.slice(0, 2)}</span>
+      <span class="wi">${typeIcon(d.session.tipo, d.especial)}</span>
+      <span class="wl">${d.limiteAlcohol === 0 ? '🚫🍺' : (d.limiteAlcohol === null ? '🎄' : `🍺≤${d.limiteAlcohol}`)}</span>
+    </button>`).join('');
 }
 
-/* ---------------- ESTADÍSTICAS ---------------- */
+function typeIcon(tipo, especial) {
+  if (especial) return '🎄';
+  return { gym: '🏋️', piscina: '🏊', caminar: '🚶', descanso: '😴' }[tipo] || '•';
+}
 
-async function renderEstadisticas() {
+/* ---------------- COMIDA ---------------- */
+
+let pendingMealPhoto = null; // { thumb, full }
+
+async function renderComida() {
+  const today = todayStr();
+  const plan = Plan.dayPlan(today);
+  const intake = await intakeForDate(today);
+
+  document.getElementById('comida-kcal-txt').textContent = `${intake.kcal} / ${plan.kcal} kcal`;
+  const kb = document.getElementById('comida-kcal-bar');
+  kb.style.width = `${pct(intake.kcal, plan.kcal)}%`;
+  kb.classList.toggle('over', intake.kcal > plan.kcal);
+  document.getElementById('comida-prot-txt').textContent = `${intake.prot} / ${plan.prot} g`;
+  document.getElementById('comida-prot-bar').style.width = `${pct(intake.prot, plan.prot)}%`;
+  document.getElementById('comida-bebidas-kcal').textContent = intake.kcalBebida
+    ? `Incluye ${intake.kcalBebida} kcal de bebidas. Quedan ${Math.max(0, plan.kcal - intake.kcal)} kcal.`
+    : `Quedan ${Math.max(0, plan.kcal - intake.kcal)} kcal.`;
+
+  const lista = document.getElementById('comida-lista');
+  const meals = intake.meals.sort((a, b) => a.ts - b.ts);
+  lista.innerHTML = meals.length ? meals.map((m) => `
+    <div class="row meal-row">
+      ${m.foto ? `<img class="meal-thumb" src="${m.foto}" alt="">` : ''}
+      <div class="meal-info">
+        <div class="meal-moment">${esc(m.momento)} <span class="muted">${m.kcal || 0} kcal · ${m.prot || 0} g</span></div>
+        <div class="meal-desc">${esc(m.desc)}</div>
+      </div>
+      <button class="icon-btn" data-del-meal="${m.id}">✕</button>
+    </div>`).join('') : '<div class="placeholder">Nada registrado todavía hoy.</div>';
+
+  // Menú semanal
+  document.getElementById('comida-menu-nota').textContent = plan.phase.notaMenu +
+    (plan.factorRaciones !== 1 ? ` Para tus objetivos, raciones al ${Math.round(plan.factorRaciones * 100)} % de lo que pone el menú.` : '');
+  document.getElementById('compra-nota').textContent = 'Para el menú de enero (Dieta & Disciplina). Ve marcando en el súper; se guarda por semana.' +
+    (plan.factorRaciones !== 1 ? ` Ajusta las cantidades al ${Math.round(plan.factorRaciones * 100)} %.` : '');
+  const week = Plan.weekPlan(today);
+  document.getElementById('comida-menu-tabla').innerHTML = `
+    <thead><tr><th>Día</th><th>Comida</th><th>Cena</th></tr></thead>
+    <tbody>${week.map((d) => d.especial
+      ? `<tr class="${d.date === today ? 'today' : ''}"><td>${d.diaNombre.slice(0, 3)}</td><td colspan="2">🎄 Día especial</td></tr>`
+      : `<tr class="${d.date === today ? 'today' : ''}"><td>${d.diaNombre.slice(0, 3)}</td><td>${esc(d.comidas[2].plato)}</td><td>${esc(d.comidas[4].plato)}</td></tr>`).join('')}
+    </tbody>`;
+  document.getElementById('comida-desayunos').innerHTML =
+    '<b>Desayunos (rotan):</b> ' + Object.values(Plan.DESAYUNOS).map((d) => esc(d.plato)).join(' · ') +
+    '<br><b>Tentempiés:</b> ' + Plan.SNACKS.map((s) => `${esc(s.momento)}: ${esc(s.plato)}`).join(' · ');
+
+  await renderCompra();
+}
+
+function compraWeekId() {
+  const today = todayStr();
+  const offset = (parseLocalDate(today).getDay() + 6) % 7;
+  return `compra-${addDays(today, -offset)}`;
+}
+
+async function renderCompra() {
+  const rec = (await DB.get('settings', compraWeekId())) || { checked: [] };
+  const checked = new Set(rec.checked);
+  let total = 0;
+  document.getElementById('compra-lista').innerHTML = Plan.SHOPPING_LIST.map((cat, ci) => `
+    <div class="shop-cat">${esc(cat.cat)}</div>
+    ${cat.items.map((it, ii) => {
+      total++;
+      const key = `${ci}-${ii}`;
+      return `<label class="shop-item ${checked.has(key) ? 'checked' : ''}"><input type="checkbox" data-shop="${key}" ${checked.has(key) ? 'checked' : ''}><span>${esc(it)}</span></label>`;
+    }).join('')}`).join('');
+  document.getElementById('compra-progreso').textContent = `${checked.size} de ${total} cosas en el carro`;
+}
+
+/* ---------------- ENTRENO ---------------- */
+
+let entrenoDate = null;
+
+async function getExerciseProgress(date) {
+  return (await DB.get('settings', `ses-${date}`)) || { id: `ses-${date}`, done: [] };
+}
+
+async function renderEntreno() {
+  const today = todayStr();
+  if (!entrenoDate) entrenoDate = today;
+  const week = Plan.weekPlan(entrenoDate);
+  document.getElementById('entreno-dias').innerHTML = week.map((d) => `
+    <button class="day-chip ${d.date === entrenoDate ? 'active' : ''} ${d.date === today ? 'today' : ''}" data-entreno-dia="${d.date}">
+      <span>${d.diaNombre.slice(0, 2)} ${parseLocalDate(d.date).getDate()}</span><span>${typeIcon(d.session.tipo, d.especial)}</span>
+    </button>`).join('');
+
+  const plan = Plan.dayPlan(entrenoDate);
+  const ses = plan.session;
+  const progress = await getExerciseProgress(entrenoDate);
+  const done = new Set(progress.done);
+
+  document.getElementById('entreno-nombre').textContent = ses.nombre;
+  document.getElementById('entreno-meta').textContent =
+    `${plan.diaNombre} · ${plan.phase.nombre} · ${ses.duracion} min${ses.metros ? ` · ~${ses.metros} m` : ''}`;
+  document.getElementById('entreno-intro').textContent = ses.intro;
+
+  document.getElementById('entreno-bloques').innerHTML = ses.bloques.map((b, bi) => `
+    <div class="block-title">${esc(b.titulo)}</div>
+    <div class="table-wrap">
+      <table class="plan-table ex-table">
+        <thead><tr><th></th><th>Ejercicio</th><th>Series</th><th>Reps</th><th>Desc.</th></tr></thead>
+        <tbody>${b.ejercicios.map((e, ei) => {
+          const key = `${bi}-${ei}`;
+          return `<tr class="${done.has(key) ? 'done' : ''}">
+            <td><input type="checkbox" data-ex="${key}" ${done.has(key) ? 'checked' : ''}></td>
+            <td><div>${esc(e.n)}</div>${e.nota ? `<div class="ex-note">${esc(e.nota)}</div>` : ''}</td>
+            <td>${e.series}</td><td>${esc(e.reps)}</td><td>${esc(e.desc)}</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>`).join('');
+
+  const aviso = document.getElementById('entreno-aviso');
+  aviso.style.display = plan.avisos.length ? 'block' : 'none';
+  aviso.textContent = plan.avisos.map((a) => `⚠️ ${a}`).join('\n');
+
+  // Completar
+  const card = document.getElementById('entreno-completar-card');
+  const futuro = entrenoDate > today;
+  card.style.display = ses.tipo === 'descanso' || futuro ? 'none' : 'block';
+  document.getElementById('entreno-metros-wrap').style.display = ses.tipo === 'piscina' ? 'block' : 'none';
+  document.getElementById('input-ses-metros').value = ses.metros || '';
+  document.getElementById('input-ses-min').value = ses.duracion || '';
+  const hechas = await sessionsForDate(entrenoDate);
+  const banner = document.getElementById('entreno-hecho');
+  if (hechas.length) {
+    banner.style.display = 'block';
+    banner.textContent = `✅ Sesión registrada (${hechas.map((h) => h.minutos ? `${h.minutos} min` : h.nombre).join(', ')})`;
+    document.getElementById('btn-ses-completar').textContent = 'Registrar otra vez';
+  } else {
+    banner.style.display = 'none';
+    document.getElementById('btn-ses-completar').textContent = '✅ Sesión completada';
+  }
+
+  // Historial
+  const sesiones = (await DB.getAll('sessions')).map((s) => ({ date: s.date, txt: s.nombre, extra: [s.metros ? `${s.metros} m` : '', s.minutos ? `${s.minutos} min` : '', s.rpe ? `RPE ${s.rpe}` : ''].filter(Boolean).join(' · ') }));
+  const swims = (await DB.getAll('swimWorkouts')).filter((s) => s.tipo !== 'plan').map((s) => ({ date: s.date, txt: `Natación ${s.tipo ? s.tipo.replace('_', ' ') : ''}`, extra: `${s.metros} m` }));
+  const cal = (await DB.getAll('calisthenicsWorkouts')).map((c) => ({ date: c.date, txt: c.ejercicio, extra: c.reps }));
+  const hist = [...sesiones, ...swims, ...cal].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15);
+  document.getElementById('entreno-historial').innerHTML = hist.length
+    ? hist.map((h) => `<div class="row"><span>${esc(h.txt)}</span><span class="muted">${esc(h.extra)} · ${h.date.slice(5)}</span></div>`).join('')
+    : '<div class="placeholder">Sin entrenos registrados todavía.</div>';
+}
+
+/* ---------------- PROGRESO ---------------- */
+
+async function renderProgreso() {
+  const profile = await getProfile();
+  const today = todayStr();
+  const peso = await latestWeight(profile);
+  const cintura = await latestWaist(profile);
+
+  document.getElementById('prog-peso').textContent = `${peso.toFixed(1)} kg`;
+  document.getElementById('prog-peso-obj').textContent = `${profile.pesoObjetivo.toFixed(1)} kg`;
+  const pPeso = pct(profile.pesoInicial - peso, profile.pesoInicial - profile.pesoObjetivo);
+  document.getElementById('prog-peso-bar').style.width = `${pPeso}%`;
+  const dif = peso - profile.pesoInicial;
+  document.getElementById('prog-peso-txt').textContent = `${dif <= 0 ? '' : '+'}${dif.toFixed(1)} kg desde el inicio · ${pPeso.toFixed(0)}% del objetivo`;
+
+  document.getElementById('prog-cintura').textContent = `${cintura} cm`;
+  document.getElementById('prog-cintura-obj').textContent = `${profile.cinturaObjetivo} cm`;
+  document.getElementById('prog-cintura-bar').style.width = `${pct(profile.cinturaInicial - cintura, profile.cinturaInicial - profile.cinturaObjetivo)}%`;
+  const ratio = cintura / (profile.altura * 100);
+  const ratioTxt = ratio < 0.5 ? 'zona saludable ✅' : (ratio < 0.6 ? 'riesgo aumentado' : 'riesgo alto');
+  document.getElementById('prog-ratio').textContent = `Cintura/altura: ${ratio.toFixed(2)} (${ratioTxt}). La meta es bajar de 0,50.`;
+
+  document.getElementById('prog-imc').textContent = (peso / (profile.altura ** 2)).toFixed(1);
+
+  // Últimos 7 días
+  let sinAlc = 0, losartan = 0, sesiones = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(today, -i);
+    if (d < profile.fechaInicio) continue;
+    const drinks = await drinksForDate(d);
+    if (drinks.alcoholicas === 0 && (i > 0 ? await hasAnyRecord(d) : true)) sinAlc++;
+    if ((await getChecklist(d)).losartan) losartan++;
+    sesiones += (await sessionsForDate(d)).length;
+  }
+  document.getElementById('prog-sinalcohol').textContent = `${sinAlc}/7`;
+  const med = Plan.profile.medicacion;
+  document.getElementById('prog-med').textContent = med ? `${losartan}/7` : '—';
+  document.getElementById('prog-med-label').textContent = med ? `${med} (7 días)` : 'Sin medicación';
+  document.getElementById('prog-sesiones').textContent = sesiones;
+
+  // Racha de días cumpliendo (losartán + entreno + alcohol dentro del límite)
+  let racha = 0;
+  let cursor = today;
+  const hoy = await statusForDate(today);
+  if (!hoy.perfecto) cursor = addDays(today, -1);
+  while (cursor >= profile.fechaInicio) {
+    const st = await statusForDate(cursor);
+    if (!st.perfecto) break;
+    racha++;
+    cursor = addDays(cursor, -1);
+  }
+  document.getElementById('prog-racha').textContent = racha;
+
+  const swimsAll = await DB.getAll('swimWorkouts');
+  document.getElementById('prog-km').textContent = (swimsAll.reduce((s, w) => s + (w.metros || 0), 0) / 1000).toFixed(1);
+
+  // Tensión
+  const tens = (await DB.getAll('healthLogs')).filter((h) => h.tas).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  document.getElementById('prog-tension').innerHTML = tens.map((t) => {
+    const cls = t.tas >= 140 || t.tad >= 90 ? 'bad' : (t.tas >= 130 || t.tad >= 85 ? 'warn' : 'ok');
+    return `<div class="row"><span>🩺 ${t.tas}/${t.tad || '—'}</span><span class="muted pill ${cls}">${t.date.slice(5)}</span></div>`;
+  }).join('');
+
+  // Gráficas
   const weights = (await DB.getAll('weightLogs')).sort((a, b) => a.date.localeCompare(b.date));
-  renderLineChart('chart-stats-weight', weights.map((w) => w.date.slice(5)), weights.map((w) => w.peso), 'Peso (kg)');
+  renderChart('chart-peso', 'line', weights.map((w) => w.date.slice(5)), [
+    { label: 'Peso (kg)', data: weights.map((w) => w.peso), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.15)', fill: true },
+    { label: 'Objetivo', data: weights.map(() => profile.pesoObjetivo), borderColor: '#4ade80', borderDash: [5, 5], pointRadius: 0, fill: false }
+  ]);
 
-  const health = (await DB.getAll('healthLogs')).sort((a, b) => a.date.localeCompare(b.date)).filter((h) => h.cintura);
-  renderLineChart('chart-stats-waist', health.map((h) => h.date.slice(5)), health.map((h) => h.cintura), 'Cintura (cm)', '#fbbf24');
+  const waist = (await DB.getAll('healthLogs')).filter((h) => h.cintura).sort((a, b) => a.date.localeCompare(b.date));
+  renderChart('chart-cintura', 'line', waist.map((w) => w.date.slice(5)), [
+    { label: 'Cintura (cm)', data: waist.map((w) => w.cintura), borderColor: '#fbbf24', backgroundColor: 'rgba(251,191,36,0.15)', fill: true },
+    { label: 'Objetivo', data: waist.map(() => profile.cinturaObjetivo), borderColor: '#4ade80', borderDash: [5, 5], pointRadius: 0, fill: false }
+  ]);
 
-  const swims = (await DB.getAll('swimWorkouts')).sort((a, b) => a.date.localeCompare(b.date));
+  const kLabels = [], kData = [], kTarget = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = addDays(today, -i);
+    const intake = await intakeForDate(d);
+    kLabels.push(d.slice(8));
+    kData.push(intake.kcal);
+    kTarget.push(Plan.dayPlan(d).kcal);
+  }
+  renderChart('chart-kcal', 'bar', kLabels, [
+    { type: 'bar', label: 'kcal', data: kData, backgroundColor: kData.map((v, i) => v > kTarget[i] ? '#f87171' : '#38bdf8') },
+    { type: 'line', label: 'Objetivo', data: kTarget, borderColor: '#4ade80', borderDash: [5, 5], pointRadius: 0 }
+  ]);
+
+  const drinksAll = (await DB.getAll('beers')).filter((d) => drinkInfo(d).alcohol);
+  const wLabels = [], wData = [];
+  const mondayThis = addDays(today, -((parseLocalDate(today).getDay() + 6) % 7));
+  for (let i = 7; i >= 0; i--) {
+    const mon = addDays(mondayThis, -7 * i);
+    const sun = addDays(mon, 6);
+    wLabels.push(mon.slice(5));
+    wData.push(drinksAll.filter((d) => d.date >= mon && d.date <= sun).length);
+  }
+  renderChart('chart-alcohol', 'bar', wLabels, [{ label: 'Bebidas', data: wData, backgroundColor: '#fbbf24' }]);
+
+  const swims = swimsAll.sort((a, b) => a.date.localeCompare(b.date));
   let acc = 0;
-  const swimLabels = [], swimData = [];
-  swims.forEach((s) => {
-    acc += (s.metros || 0) / 1000;
-    swimLabels.push(s.date.slice(5));
-    swimData.push(Number(acc.toFixed(2)));
-  });
-  renderLineChart('chart-stats-swim', swimLabels, swimData, 'km acumulados', '#4ade80');
+  renderChart('chart-swim', 'line', swims.map((s) => s.date.slice(5)), [{
+    label: 'km acumulados',
+    data: swims.map((s) => { acc += (s.metros || 0) / 1000; return Number(acc.toFixed(2)); }),
+    borderColor: '#4ade80', backgroundColor: 'rgba(74,222,128,0.15)', fill: true
+  }]);
 }
 
-/* ---------------- EVENTOS ---------------- */
+/* ---------------- AJUSTES ---------------- */
 
-function wireEvents() {
-
-  document.getElementById('btn-guardar-peso-rapido').addEventListener('click', async () => {
-    const val = parseFloat(document.getElementById('input-peso-rapido').value);
-    if (!val) return showToast('Introduce un peso válido');
-    await DB.add('weightLogs', { date: todayStr(), peso: val });
-    document.getElementById('input-peso-rapido').value = '';
-    showToast('Peso guardado');
-    await renderDashboard();
-    await checkAchievementsNow();
-  });
-
-  document.getElementById('btn-add-agua').addEventListener('click', async () => {
-    await DB.add('water', { date: todayStr(), ts: Date.now() });
-    await renderNutricion();
-  });
-
-  document.getElementById('btn-add-cerveza').addEventListener('click', async () => {
-    await DB.add('beers', { date: todayStr(), ts: Date.now() });
-    await renderNutricion();
-  });
-
-  document.getElementById('btn-guardar-swim').addEventListener('click', async () => {
-    const metros = parseInt(document.getElementById('input-swim-metros').value, 10);
-    const tipo = document.getElementById('input-swim-tipo').value;
-    if (!metros) return showToast('Introduce los metros nadados');
-    await DB.add('swimWorkouts', { date: todayStr(), metros, tipo });
-    document.getElementById('input-swim-metros').value = '';
-    showToast('Entrenamiento guardado');
-    await Gamification.addXP(Math.round((metros / 1000) * Gamification.rules.KM_NADADO), 'Natación');
-    await renderNatacion();
-    await renderDashboard();
-    await checkAchievementsNow();
-    updateLevelBadge();
-  });
-
-  document.getElementById('btn-guardar-cal').addEventListener('click', async () => {
-    const ejercicio = document.getElementById('input-cal-ejercicio').value;
-    const reps = document.getElementById('input-cal-reps').value;
-    if (!reps) return showToast('Introduce las repeticiones');
-    await DB.add('calisthenicsWorkouts', { date: todayStr(), ejercicio, reps });
-    document.getElementById('input-cal-reps').value = '';
-    showToast('Registro guardado');
-    await Gamification.addXP(Gamification.rules.ENTRENO_CALISTENIA, 'Calistenia');
-    await renderCalistenia();
-    await checkAchievementsNow();
-    updateLevelBadge();
-  });
-
-  document.getElementById('btn-guardar-salud').addEventListener('click', async () => {
-    const entry = {
-      date: todayStr(),
-      cintura: parseFloat(document.getElementById('input-cintura').value) || null,
-      sueno: parseFloat(document.getElementById('input-sueno').value) || null,
-      animo: parseInt(document.getElementById('input-animo').value, 10) || null,
-      lumbar: parseInt(document.getElementById('input-lumbar').value, 10) || null,
-      hombro: parseInt(document.getElementById('input-hombro').value, 10) || null
-    };
-    await DB.add('healthLogs', entry);
-    ['input-cintura', 'input-sueno', 'input-animo', 'input-lumbar', 'input-hombro'].forEach((id) => {
-      document.getElementById(id).value = '';
-    });
-    showToast('Registro de salud guardado');
-    if (entry.sueno >= 7) await Gamification.addXP(Gamification.rules.SUENO_7H, 'Sueño');
-    await renderDashboard();
-    updateLevelBadge();
-  });
-
-  document.getElementById('btn-export').addEventListener('click', async () => {
-    const dump = await DB.exportAll();
-    const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `oscarfit78-backup-${todayStr()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Copia de seguridad exportada');
-  });
-
-  document.getElementById('btn-import').addEventListener('click', async () => {
-    const fileInput = document.getElementById('input-import');
-    const file = fileInput.files[0];
-    if (!file) return showToast('Selecciona un archivo primero');
-    const text = await file.text();
-    try {
-      const dump = JSON.parse(text);
-      await DB.importAll(dump);
-      showToast('Datos importados correctamente');
-      await refreshAll();
-    } catch (e) {
-      showToast('Archivo no válido');
-    }
-  });
-
-  document.getElementById('btn-reset').addEventListener('click', async () => {
-    if (!confirm('¿Seguro que quieres borrar todos los datos? Esta acción no se puede deshacer.')) return;
-    for (const store of DB.STORES) {
-      await DB.clear(store.name);
-    }
-    showToast('Todos los datos han sido borrados');
-    await refreshAll();
-  });
-
-  document.addEventListener('section:change', (e) => {
-    const section = e.detail.section;
-    if (section === 'dashboard') renderDashboard();
-    if (section === 'nutricion') renderNutricion();
-    if (section === 'natacion') renderNatacion();
-    if (section === 'calistenia') renderCalistenia();
-    if (section === 'estadisticas') renderEstadisticas();
-  });
-
-  document.addEventListener('xp:gained', (e) => {
-    if (e.detail.leveledUp) showToast(`¡Subes a nivel ${e.detail.state.level}! 🎉`);
-  });
-
-  document.addEventListener('achievements:unlocked', (e) => {
-    e.detail.unlocked.forEach((a) => showToast(`🏆 Logro desbloqueado: ${a.label}`));
-  });
+async function renderAjustes() {
+  const p = await getProfile();
+  document.getElementById('cfg-nombre').value = p.nombre || '';
+  document.getElementById('cfg-edad').value = p.edad || '';
+  document.getElementById('cfg-sexo').value = p.sexo || 'h';
+  document.getElementById('cfg-medicacion').value = p.medicacion || '';
+  document.getElementById('cfg-tension').checked = !!p.avisoTension;
+  document.getElementById('cfg-hombro').checked = !!p.avisoHombro;
+  document.getElementById('cfg-fijos').checked = !!p.objetivosFijos;
+  document.getElementById('cfg-notas').value = p.notasSalud || '';
+  const f3 = Plan.targets(Plan.PHASES.find((x) => x.id === 'f3'));
+  const hoy = Plan.dayPlan(todayStr());
+  document.getElementById('cfg-objetivos').textContent = `Objetivo hoy: ${hoy.kcal} kcal · ${hoy.prot} g proteína. En enero (Fase 3): ${f3.kcal} kcal.`;
+  document.getElementById('cfg-altura').value = p.altura;
+  document.getElementById('cfg-fecha').value = p.fechaInicio;
+  document.getElementById('cfg-peso-ini').value = p.pesoInicial;
+  document.getElementById('cfg-peso-obj').value = p.pesoObjetivo;
+  document.getElementById('cfg-cint-ini').value = p.cinturaInicial;
+  document.getElementById('cfg-cint-obj').value = p.cinturaObjetivo;
+  const s = await DB.get('settings', 'coach');
+  document.getElementById('cfg-endpoint').value = s ? s.endpoint : '';
 }
+
+/* ---------------- LOGROS ---------------- */
 
 async function checkAchievementsNow() {
-  const weights = await DB.getAll('weightLogs');
   const profile = await getProfile();
-  const pesoActual = weights.length ? weights.sort((a, b) => b.date.localeCompare(a.date))[0].peso : profile.pesoInicial;
+  const peso = await latestWeight(profile);
+  const cintura = await latestWaist(profile);
   const swims = await DB.getAll('swimWorkouts');
-  const totalKm = swims.reduce((s, w) => s + (w.metros || 0), 0) / 1000;
   const cal = await DB.getAll('calisthenicsWorkouts');
-  const totalFlexiones = cal.filter((c) => c.ejercicio === 'Flexiones')
-    .reduce((s, c) => s + (parseInt(c.reps, 10) || 0), 0);
+  const sesiones = (await DB.getAll('sessions')).length;
+
+  // Días sin alcohol acumulados desde el inicio (solo días con algún registro)
+  let diasSinAlcohol = 0;
+  const today = todayStr();
+  for (let d = profile.fechaInicio; d <= today; d = addDays(d, 1)) {
+    if ((await drinksForDate(d)).alcoholicas === 0 && await hasAnyRecord(d)) diasSinAlcohol++;
+  }
 
   await Gamification.checkAchievements({
-    totalKm,
-    diasSinFumar: daysBetween(profile.quitSmokingDate),
-    totalFlexiones,
-    kgPerdidos: profile.pesoInicial - pesoActual
+    sesiones,
+    totalKm: swims.reduce((s, w) => s + (w.metros || 0), 0) / 1000,
+    totalFlexiones: cal.filter((c) => c.ejercicio === 'Flexiones').reduce((s, c) => s + (parseInt(c.reps, 10) || 0), 0),
+    kgPerdidos: profile.pesoInicial - peso,
+    pesoObjetivo: peso <= profile.pesoObjetivo,
+    cmPerdidos: profile.cinturaInicial - cintura,
+    cinturaObjetivo: cintura <= profile.cinturaObjetivo,
+    diasSinAlcohol
   });
 }
 
@@ -339,22 +615,414 @@ async function updateLevelBadge() {
   document.getElementById('level-label').textContent = `Nivel ${state.level}`;
 }
 
+/* ---------------- EVENTOS ---------------- */
+
+function on(id, ev, fn) {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener(ev, fn);
+}
+
+function wireEvents() {
+
+  // --- Delegación de clics ---
+  document.addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-check],[data-plan-meal],[data-drink],[data-del-drink],[data-del-meal],[data-goto-day],[data-entreno-dia]');
+    if (!t) return;
+    const today = todayStr();
+
+    if (t.dataset.check === 'losartan') {
+      const c = await getChecklist(today);
+      c.losartan = !c.losartan;
+      await DB.put('checklist', c);
+      if (c.losartan) showToast(`💊 ${Plan.profile.medicacion} apuntado`);
+      await renderHoy();
+    }
+
+    if (t.dataset.planMeal !== undefined) {
+      const plan = Plan.dayPlan(today);
+      const c = plan.comidas[Number(t.dataset.planMeal)];
+      const existing = (await byDate('meals', today)).find((m) => m.fromPlan && m.momento === c.momento);
+      if (existing) {
+        await DB.delete('meals', existing.id);
+      } else {
+        await addMeal({ momento: c.momento, desc: c.plato, kcal: c.kcal, prot: c.prot, fromPlan: true });
+      }
+      await renderHoy();
+    }
+
+    if (t.dataset.drink) {
+      const d = Plan.DRINKS[t.dataset.drink];
+      await DB.add('beers', { date: today, ts: Date.now(), tipo: t.dataset.drink, kcal: d.kcal });
+      await renderHoy();
+      const plan = Plan.dayPlan(today);
+      const n = (await drinksForDate(today)).alcoholicas;
+      if (d.alcohol && plan.limiteAlcohol !== null && n > plan.limiteAlcohol) showToast('⚠️ Por encima del límite de hoy');
+    }
+
+    if (t.dataset.delDrink) {
+      await DB.delete('beers', Number(t.dataset.delDrink));
+      await renderHoy();
+    }
+
+    if (t.dataset.delMeal) {
+      await DB.delete('meals', Number(t.dataset.delMeal));
+      await renderComida();
+    }
+
+    if (t.dataset.gotoDay) {
+      entrenoDate = t.dataset.gotoDay;
+      Router.go('entreno');
+    }
+
+    if (t.dataset.entrenoDia) {
+      entrenoDate = t.dataset.entrenoDia;
+      await renderEntreno();
+    }
+  });
+
+  // --- Checkboxes (ejercicios y compra) ---
+  document.addEventListener('change', async (e) => {
+    const t = e.target;
+    if (t.dataset.ex) {
+      const prog = await getExerciseProgress(entrenoDate);
+      const set = new Set(prog.done);
+      if (t.checked) set.add(t.dataset.ex); else set.delete(t.dataset.ex);
+      prog.done = [...set];
+      await DB.put('settings', prog);
+      t.closest('tr').classList.toggle('done', t.checked);
+    }
+    if (t.dataset.shop) {
+      const id = compraWeekId();
+      const rec = (await DB.get('settings', id)) || { id, checked: [] };
+      const set = new Set(rec.checked);
+      if (t.checked) set.add(t.dataset.shop); else set.delete(t.dataset.shop);
+      rec.checked = [...set];
+      await DB.put('settings', rec);
+      await renderCompra();
+    }
+  });
+
+  on('btn-hoy-ver-entreno', 'click', () => { entrenoDate = todayStr(); Router.go('entreno'); });
+
+  on('btn-add-agua', 'click', async () => {
+    await DB.add('water', { date: todayStr(), ts: Date.now() });
+    await renderHoy();
+  });
+
+  on('btn-quitar-agua', 'click', async () => {
+    const w = (await byDate('water', todayStr())).sort((a, b) => b.ts - a.ts)[0];
+    if (w) await DB.delete('water', w.id);
+    await renderHoy();
+  });
+
+  // --- Comida ---
+  on('input-meal-foto', 'change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      pendingMealPhoto = {
+        thumb: await compressImage(file, 480, 0.6),
+        full: await compressImage(file, 1024, 0.75)
+      };
+      const prev = document.getElementById('meal-foto-preview');
+      prev.src = pendingMealPhoto.thumb;
+      prev.style.display = 'block';
+    } catch {
+      showToast('No se pudo leer la foto');
+    }
+  });
+
+  on('btn-meal-estimar', 'click', async () => {
+    const desc = document.getElementById('input-meal-desc').value.trim();
+    if (!desc && !pendingMealPhoto) return showToast('Pon una descripción o una foto');
+    const btn = document.getElementById('btn-meal-estimar');
+    btn.disabled = true;
+    btn.textContent = '🤖 Calculando…';
+    try {
+      const r = await Coach.estimateMeal(desc, pendingMealPhoto ? pendingMealPhoto.full : null);
+      if (r) {
+        document.getElementById('input-meal-kcal').value = r.kcal;
+        document.getElementById('input-meal-prot').value = r.prot;
+        if (!desc && r.desc) document.getElementById('input-meal-desc').value = r.desc;
+        showToast(`Estimación: ${r.kcal} kcal · ${r.prot} g proteína`);
+      } else {
+        showToast('El Coach no devolvió una estimación clara');
+      }
+    } catch (err) {
+      showToast(err.message || 'Error al contactar con el Coach');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🤖 Estimar con Coach';
+    }
+  });
+
+  on('btn-meal-guardar', 'click', async () => {
+    const desc = document.getElementById('input-meal-desc').value.trim();
+    const kcal = parseInt(document.getElementById('input-meal-kcal').value, 10) || 0;
+    const prot = parseInt(document.getElementById('input-meal-prot').value, 10) || 0;
+    if (!desc && !kcal) return showToast('Pon al menos qué has comido o las kcal');
+    await addMeal({
+      momento: document.getElementById('input-meal-momento').value,
+      desc: desc || 'Comida',
+      kcal, prot,
+      foto: pendingMealPhoto ? pendingMealPhoto.thumb : null
+    });
+    ['input-meal-desc', 'input-meal-kcal', 'input-meal-prot', 'input-meal-foto'].forEach((id) => { document.getElementById(id).value = ''; });
+    document.getElementById('meal-foto-preview').style.display = 'none';
+    pendingMealPhoto = null;
+    showToast('Comida guardada');
+    await renderComida();
+  });
+
+  on('btn-compra-reset', 'click', async () => {
+    await DB.put('settings', { id: compraWeekId(), checked: [] });
+    await renderCompra();
+  });
+
+  // --- Entreno ---
+  on('btn-ses-completar', 'click', async () => {
+    const plan = Plan.dayPlan(entrenoDate);
+    const ses = plan.session;
+    const metros = parseInt(document.getElementById('input-ses-metros').value, 10) || 0;
+    const rec = {
+      date: entrenoDate,
+      sessionId: plan.sessionId,
+      nombre: ses.nombre,
+      tipo: ses.tipo,
+      metros: ses.tipo === 'piscina' ? metros : 0,
+      minutos: parseInt(document.getElementById('input-ses-min').value, 10) || 0,
+      rpe: parseInt(document.getElementById('input-ses-rpe').value, 10) || null,
+      hombro: document.getElementById('input-ses-hombro').value === '' ? null : parseInt(document.getElementById('input-ses-hombro').value, 10),
+      nota: document.getElementById('input-ses-nota').value.trim(),
+      ejerciciosHechos: (await getExerciseProgress(entrenoDate)).done.length
+    };
+    await DB.add('sessions', rec);
+    if (rec.metros) await DB.add('swimWorkouts', { date: entrenoDate, metros: rec.metros, tipo: 'plan' });
+    ['input-ses-rpe', 'input-ses-hombro', 'input-ses-nota'].forEach((id) => { document.getElementById(id).value = ''; });
+    await Gamification.addXP(Gamification.rules.SESION_PLAN + (rec.metros ? Math.round(rec.metros / 1000 * Gamification.rules.KM_NADADO) : 0), 'Sesión');
+    showToast('💪 Sesión registrada');
+    if (rec.hombro !== null && rec.hombro >= 4) showToast('Hombro a ' + rec.hombro + '/10: la próxima, más braza y espalda');
+    await renderEntreno();
+    await checkAchievementsNow();
+    updateLevelBadge();
+  });
+
+  on('btn-guardar-swim', 'click', async () => {
+    const metros = parseInt(document.getElementById('input-swim-metros').value, 10);
+    if (!metros) return showToast('Introduce los metros');
+    await DB.add('swimWorkouts', { date: todayStr(), metros, tipo: 'extra' });
+    document.getElementById('input-swim-metros').value = '';
+    await Gamification.addXP(Math.round((metros / 1000) * Gamification.rules.KM_NADADO), 'Natación');
+    showToast('Natación guardada');
+    await renderEntreno();
+    await checkAchievementsNow();
+    updateLevelBadge();
+  });
+
+  on('btn-guardar-cal', 'click', async () => {
+    const ejercicio = document.getElementById('input-cal-ejercicio').value;
+    const reps = document.getElementById('input-cal-reps').value.trim();
+    if (!reps) return showToast('Introduce las repeticiones');
+    await DB.add('calisthenicsWorkouts', { date: todayStr(), ejercicio, reps });
+    document.getElementById('input-cal-reps').value = '';
+    await Gamification.addXP(Gamification.rules.ENTRENO_CALISTENIA, 'Ejercicio');
+    showToast('Guardado');
+    await renderEntreno();
+    updateLevelBadge();
+  });
+
+  // --- Progreso ---
+  on('btn-guardar-peso', 'click', async () => {
+    const val = parseFloat(document.getElementById('input-peso').value.replace(',', '.'));
+    if (!val || val < 40 || val > 200) return showToast('Introduce un peso válido');
+    await DB.add('weightLogs', { date: todayStr(), peso: val });
+    document.getElementById('input-peso').value = '';
+    showToast('Peso guardado');
+    await renderProgreso();
+    await checkAchievementsNow();
+  });
+
+  on('btn-guardar-salud', 'click', async () => {
+    const num = (id) => {
+      const v = document.getElementById(id).value.replace(',', '.');
+      return v === '' ? null : Number(v);
+    };
+    const entry = {
+      date: todayStr(),
+      cintura: num('input-cintura'),
+      sueno: num('input-sueno'),
+      tas: num('input-tas'),
+      tad: num('input-tad'),
+      animo: num('input-animo'),
+      hombro: num('input-hombro')
+    };
+    if (Object.entries(entry).every(([k, v]) => k === 'date' || v === null)) return showToast('Rellena al menos un dato');
+    await DB.add('healthLogs', entry);
+    ['input-cintura', 'input-sueno', 'input-tas', 'input-tad', 'input-animo', 'input-hombro'].forEach((id) => { document.getElementById(id).value = ''; });
+    showToast('Registro guardado');
+    if (entry.sueno >= 7) await Gamification.addXP(Gamification.rules.SUENO_7H, 'Sueño');
+    if (entry.tas >= 160 || entry.tad >= 100) showToast('🩺 Tensión muy alta: tómate el losartán y coméntalo con tu médico');
+    await renderProgreso();
+    await checkAchievementsNow();
+    updateLevelBadge();
+  });
+
+  // --- Bienvenida ---
+  on('btn-onb-empezar', 'click', async () => {
+    const v = (id) => document.getElementById(id).value.trim();
+    const n = (id) => parseFloat(v(id).replace(',', '.'));
+    let altura = n('onb-altura');
+    if (altura > 3) altura = altura / 100; // por si ponen 165 en vez de 1.65
+    const peso = n('onb-peso');
+    if (!v('onb-nombre') || !n('onb-edad') || !altura || !peso) return showToast('Rellena nombre, edad, altura y peso');
+    const cintura = n('onb-cintura') || null;
+    const profile = {
+      id: 'main',
+      nombre: v('onb-nombre'),
+      sexo: document.getElementById('onb-sexo').value,
+      edad: n('onb-edad'),
+      altura,
+      pesoInicial: peso,
+      pesoObjetivo: n('onb-peso-obj') || Math.round(peso * 0.9),
+      cinturaInicial: cintura || 0,
+      cinturaObjetivo: n('onb-cintura-obj') || (cintura ? Math.round(altura * 100 * 0.5) : 0),
+      fechaInicio: todayStr(),
+      medicacion: v('onb-medicacion'),
+      avisoTension: document.getElementById('onb-tension').checked,
+      avisoHombro: document.getElementById('onb-hombro').checked,
+      objetivosFijos: false,
+      notasSalud: v('onb-notas'),
+      quitSmokingDate: null,
+      planVersion: PLAN_VERSION
+    };
+    await saveProfile(profile);
+    await DB.add('weightLogs', { date: todayStr(), peso });
+    if (cintura) await DB.add('healthLogs', { date: todayStr(), cintura });
+    finishOnboarding();
+  });
+
+  on('btn-onb-oscar', 'click', async () => {
+    await saveProfile({ ...PROFILE_OSCAR });
+    finishOnboarding();
+  });
+
+  // --- Ajustes ---
+  on('btn-guardar-perfil', 'click', async () => {
+    const p = await getProfile();
+    const n = (id) => parseFloat(String(document.getElementById(id).value).replace(',', '.'));
+    p.altura = n('cfg-altura') || p.altura;
+    p.pesoInicial = n('cfg-peso-ini') || p.pesoInicial;
+    p.pesoObjetivo = n('cfg-peso-obj') || p.pesoObjetivo;
+    p.cinturaInicial = n('cfg-cint-ini') || p.cinturaInicial;
+    p.cinturaObjetivo = n('cfg-cint-obj') || p.cinturaObjetivo;
+    p.fechaInicio = document.getElementById('cfg-fecha').value || p.fechaInicio;
+    p.nombre = document.getElementById('cfg-nombre').value.trim() || p.nombre;
+    p.edad = parseInt(document.getElementById('cfg-edad').value, 10) || p.edad;
+    p.sexo = document.getElementById('cfg-sexo').value;
+    p.medicacion = document.getElementById('cfg-medicacion').value.trim();
+    p.avisoTension = document.getElementById('cfg-tension').checked;
+    p.avisoHombro = document.getElementById('cfg-hombro').checked;
+    p.objetivosFijos = document.getElementById('cfg-fijos').checked;
+    p.notasSalud = document.getElementById('cfg-notas').value.trim();
+    await saveProfile(p);
+    showToast('Perfil guardado');
+    await renderAjustes();
+  });
+
+  on('btn-cfg-endpoint', 'click', async () => {
+    const url = document.getElementById('cfg-endpoint').value.trim();
+    await DB.put('settings', { id: 'coach', endpoint: url });
+    showToast(url ? 'URL del Coach guardada' : 'URL del Coach borrada');
+  });
+
+  on('btn-export', 'click', async () => {
+    const dump = await DB.exportAll();
+    const blob = new Blob([JSON.stringify(dump)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `oscarfit78-backup-${todayStr()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast('Copia exportada');
+  });
+
+  on('btn-import', 'click', async () => {
+    const file = document.getElementById('input-import').files[0];
+    if (!file) return showToast('Selecciona un archivo primero');
+    try {
+      await DB.importAll(JSON.parse(await file.text()));
+      showToast('Datos importados');
+      if (await getProfile()) finishOnboarding(); else startOnboarding();
+    } catch {
+      showToast('Archivo no válido');
+    }
+  });
+
+  on('btn-reset', 'click', async () => {
+    if (!confirm('¿Seguro que quieres borrar todos los datos? No se puede deshacer.')) return;
+    for (const store of DB.STORES) await DB.clear(store.name);
+    Plan.profile = null;
+    showToast('Datos borrados');
+    startOnboarding();
+  });
+
+  // --- Navegación y eventos globales ---
+  document.addEventListener('section:change', (e) => {
+    const s = e.detail.section;
+    if (!Plan.profile && s !== 'bienvenida') { startOnboarding(); return; }
+    if (s === 'hoy') renderHoy();
+    if (s === 'comida') {
+      const h = new Date().getHours();
+      document.getElementById('input-meal-momento').value = h < 11 ? 'Desayuno' : h < 13 ? 'Media mañana' : h < 16 ? 'Comida' : h < 19 ? 'Merienda' : 'Cena';
+      renderComida();
+    }
+    if (s === 'entreno') renderEntreno();
+    if (s === 'progreso') renderProgreso();
+    if (s === 'ajustes') renderAjustes();
+  });
+
+  document.addEventListener('xp:gained', (e) => {
+    if (e.detail.leveledUp) showToast(`¡Subes a nivel ${e.detail.state.level}! 🎉`);
+  });
+
+  document.addEventListener('achievements:unlocked', (e) => {
+    e.detail.unlocked.forEach((a) => showToast(`🏆 Logro: ${a.label}`));
+  });
+
+  // Al volver a la app (p. ej. al día siguiente), refrescar la sección visible
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      document.dispatchEvent(new CustomEvent('section:change', { detail: { section: Router.current } }));
+    }
+  });
+}
+
+function startOnboarding() {
+  document.body.classList.add('onboarding');
+  Router.show('bienvenida');
+}
+
+function finishOnboarding() {
+  document.body.classList.remove('onboarding');
+  showToast(`¡A por ello, ${Plan.profile.nombre}! 💪`);
+  Router.go('hoy');
+  if (location.hash === '#hoy') Router.show('hoy');
+}
+
 async function refreshAll() {
-  await renderDashboard();
-  await renderNutricion();
-  await renderNatacion();
-  await renderCalistenia();
-  await renderEstadisticas();
+  document.dispatchEvent(new CustomEvent('section:change', { detail: { section: Router.current } }));
   await updateLevelBadge();
 }
 
 /* ---------------- INIT ---------------- */
 
 document.addEventListener('DOMContentLoaded', async () => {
-  await getProfile();
-  Router.init();
+  const profile = await getProfile();
   wireEvents();
-  await refreshAll();
+  if (!profile) document.body.classList.add('onboarding');
+  Router.init();
+  await updateLevelBadge();
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});

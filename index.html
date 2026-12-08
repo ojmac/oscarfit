@@ -26,139 +26,207 @@
 
   <main>
 
-    <!-- DASHBOARD -->
-    <section id="section-dashboard" class="section active">
-      <h2>Dashboard</h2>
-
+    <!-- BIENVENIDA (primer uso en cada móvil) -->
+    <section id="section-bienvenida" class="section">
+      <h2>Bienvenida 👋</h2>
       <div class="card">
-        <h3>Progreso hacia el objetivo</h3>
+        <p class="session-intro">Tus datos se guardan solo en este móvil. Nadie más los ve aunque use la misma app en el suyo.</p>
         <div class="grid-2">
-          <div>
-            <div class="stat-value" id="dash-peso-actual">87.0 kg</div>
-            <div class="stat-label">Peso actual</div>
-          </div>
-          <div>
-            <div class="stat-value" id="dash-peso-objetivo">78.0 kg</div>
-            <div class="stat-label">Objetivo</div>
-          </div>
+          <div><label for="onb-nombre">Nombre</label><input type="text" id="onb-nombre" placeholder="Tu nombre"></div>
+          <div><label for="onb-sexo">Sexo</label><select id="onb-sexo"><option value="m">Mujer</option><option value="h">Hombre</option></select></div>
+          <div><label for="onb-edad">Edad</label><input type="number" id="onb-edad" inputmode="numeric"></div>
+          <div><label for="onb-altura">Altura (m)</label><input type="number" step="0.01" id="onb-altura" inputmode="decimal" placeholder="Ej. 1.65"></div>
+          <div><label for="onb-peso">Peso actual (kg)</label><input type="number" step="0.1" id="onb-peso" inputmode="decimal"></div>
+          <div><label for="onb-peso-obj">Peso objetivo (kg)</label><input type="number" step="0.1" id="onb-peso-obj" inputmode="decimal"></div>
+          <div><label for="onb-cintura">Cintura (cm)</label><input type="number" step="0.5" id="onb-cintura" inputmode="decimal" placeholder="Altura del ombligo"></div>
+          <div><label for="onb-cintura-obj">Cintura objetivo (cm)</label><input type="number" step="0.5" id="onb-cintura-obj" inputmode="decimal"></div>
         </div>
-        <div class="progress-bar"><div id="dash-progress-bar" style="width:0%"></div></div>
-        <div class="stat-label" id="dash-progress-text" style="margin-top:6px;">0% completado</div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <div class="stat-value" id="dash-imc">—</div>
-          <div class="stat-label">IMC</div>
-        </div>
-        <div class="card">
-          <div class="stat-value" id="dash-racha">0 días</div>
-          <div class="stat-label">Racha activa</div>
-        </div>
-        <div class="card">
-          <div class="stat-value" id="dash-km">0.0 km</div>
-          <div class="stat-label">Distancia nadada</div>
-        </div>
-        <div class="card">
-          <div class="stat-value" id="dash-sinfumar">0 días</div>
-          <div class="stat-label">Sin fumar</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Evolución del peso</h3>
-        <canvas id="chart-dashboard-weight" height="160"></canvas>
-      </div>
-
-      <div class="card">
-        <h3>Registrar peso de hoy</h3>
-        <label for="input-peso-rapido">Peso (kg)</label>
-        <input type="number" step="0.1" id="input-peso-rapido" placeholder="Ej. 86.4">
-        <button id="btn-guardar-peso-rapido">Guardar peso</button>
+        <label for="onb-medicacion">Medicación diaria a recordar (opcional)</label>
+        <input type="text" id="onb-medicacion" placeholder="Déjalo vacío si no tomas nada">
+        <label class="toggle-row"><input type="checkbox" id="onb-tension"><span>Tengo la tensión alta</span></label>
+        <label class="toggle-row"><input type="checkbox" id="onb-hombro"><span>Tengo molestias de hombro</span></label>
+        <label for="onb-notas">Otras cosas que deba saber el Coach (opcional)</label>
+        <input type="text" id="onb-notas" placeholder="Lesiones, alergias, horarios…">
+        <button class="btn" id="btn-onb-empezar" style="width:100%;">Empezar</button>
+        <button class="btn secondary" id="btn-onb-oscar" style="width:100%;margin-top:8px;">Soy Oscar: cargar mi plan</button>
       </div>
     </section>
 
-    <!-- NUTRICIÓN -->
-    <section id="section-nutricion" class="section">
-      <h2>Nutrición</h2>
+    <!-- HOY -->
+    <section id="section-hoy" class="section">
+      <h2 id="hoy-titulo">Hoy</h2>
+
+      <div class="card phase-card">
+        <div class="phase-name" id="hoy-fase">—</div>
+        <div class="stat-label" id="hoy-fase-dia">—</div>
+        <div class="progress-bar"><div id="hoy-fase-bar" style="width:0%"></div></div>
+        <p class="phase-goal" id="hoy-fase-objetivo"></p>
+      </div>
 
       <div class="card">
-        <h3>Objetivos diarios</h3>
-        <div class="grid-2">
-          <div><div class="stat-value">2300</div><div class="stat-label">kcal objetivo</div></div>
-          <div><div class="stat-value">160g</div><div class="stat-label">Proteína objetivo</div></div>
-        </div>
+        <h3>Checklist del día</h3>
+        <div class="checklist" id="hoy-checklist"></div>
+      </div>
+
+      <div class="card">
+        <h3>Entreno de hoy</h3>
+        <div class="session-summary" id="hoy-entreno"></div>
+        <button class="btn" id="btn-hoy-ver-entreno" style="width:100%;margin-top:10px;">Ver entreno completo</button>
+      </div>
+
+      <div class="card">
+        <h3>Comidas del plan</h3>
+        <div class="stat-label" id="hoy-menu-nota" style="margin-bottom:10px;"></div>
+        <div class="row-list" id="hoy-menu"></div>
+      </div>
+
+      <div class="card">
+        <h3>Bebidas</h3>
+        <div class="drink-status" id="hoy-alcohol-estado"></div>
+        <div class="drink-buttons" id="hoy-drink-buttons"></div>
+        <div class="row-list" id="hoy-drinks-list" style="margin-top:10px;"></div>
       </div>
 
       <div class="card">
         <h3>Agua 💧</h3>
         <div class="grid-2">
-          <div><div class="stat-value" id="nutri-agua-hoy">0</div><div class="stat-label">vasos hoy</div></div>
-          <div style="display:flex;align-items:flex-end;"><button id="btn-add-agua" style="width:100%;">+ 1 vaso</button></div>
+          <div><div class="stat-value" id="hoy-agua">0</div><div class="stat-label">de 8 vasos</div></div>
+          <div style="display:flex;align-items:flex-end;gap:8px;">
+            <button class="btn secondary" id="btn-quitar-agua" style="flex:1;">−</button>
+            <button class="btn" id="btn-add-agua" style="flex:2;">+ 1 vaso</button>
+          </div>
         </div>
       </div>
 
       <div class="card">
-        <h3>Cervezas 🍺</h3>
-        <div class="grid-2">
-          <div><div class="stat-value" id="nutri-cervezas-hoy">0</div><div class="stat-label">hoy</div></div>
-          <div style="display:flex;align-items:flex-end;"><button id="btn-add-cerveza" style="width:100%;">+ 1 cerveza</button></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Registro de comidas</h3>
-        <div class="placeholder">
-          Próximamente: registro de comidas con cálculo automático de calorías y macros, lista de la compra y recetas.
-        </div>
+        <h3>Esta semana</h3>
+        <div class="week-strip" id="hoy-semana"></div>
       </div>
     </section>
 
-    <!-- NATACIÓN -->
-    <section id="section-natacion" class="section">
-      <h2>Natación</h2>
+    <!-- COMIDA -->
+    <section id="section-comida" class="section">
+      <h2>Comida</h2>
 
       <div class="card">
-        <h3>Entrenamiento de hoy</h3>
-        <div class="stat-label" id="swim-plan-hoy">—</div>
+        <h3>Hoy</h3>
+        <div class="macro-row">
+          <div class="macro-head"><span>Calorías</span><span id="comida-kcal-txt">0 / 0</span></div>
+          <div class="progress-bar"><div id="comida-kcal-bar" style="width:0%"></div></div>
+        </div>
+        <div class="macro-row">
+          <div class="macro-head"><span>Proteína</span><span id="comida-prot-txt">0 / 0 g</span></div>
+          <div class="progress-bar green"><div id="comida-prot-bar" style="width:0%"></div></div>
+        </div>
+        <div class="stat-label" id="comida-bebidas-kcal" style="margin-top:8px;"></div>
       </div>
 
       <div class="card">
-        <h3>Registrar sesión rápida</h3>
-        <label for="input-swim-metros">Metros nadados</label>
-        <input type="number" id="input-swim-metros" placeholder="Ej. 1500">
-        <label for="input-swim-tipo">Tipo de sesión</label>
-        <select id="input-swim-tipo">
-          <option value="resistencia">Resistencia</option>
-          <option value="tecnica">Técnica + respiración</option>
-          <option value="series">Series</option>
-          <option value="tirada_larga">Tirada larga</option>
+        <h3>Registrar comida</h3>
+        <label for="input-meal-momento">Momento</label>
+        <select id="input-meal-momento">
+          <option>Desayuno</option>
+          <option>Media mañana</option>
+          <option>Comida</option>
+          <option>Merienda</option>
+          <option>Cena</option>
+          <option>Tapas / picoteo</option>
         </select>
-        <button id="btn-guardar-swim">Guardar entrenamiento</button>
+        <label for="input-meal-desc">¿Qué has comido?</label>
+        <input type="text" id="input-meal-desc" placeholder="Ej. Lentejas con verduras y ensalada">
+        <div class="grid-2">
+          <div>
+            <label for="input-meal-kcal">kcal</label>
+            <input type="number" id="input-meal-kcal" inputmode="numeric" placeholder="Ej. 650">
+          </div>
+          <div>
+            <label for="input-meal-prot">Proteína (g)</label>
+            <input type="number" id="input-meal-prot" inputmode="numeric" placeholder="Ej. 40">
+          </div>
+        </div>
+        <label for="input-meal-foto">Foto (opcional)</label>
+        <input type="file" id="input-meal-foto" accept="image/*">
+        <img id="meal-foto-preview" class="photo-preview" alt="" style="display:none;">
+        <div class="btn-row">
+          <button class="btn secondary" id="btn-meal-estimar">🤖 Estimar con Coach</button>
+          <button class="btn" id="btn-meal-guardar">Guardar</button>
+        </div>
+        <p class="stat-label">Si usas otra app que cuenta calorías por foto, copia aquí las kcal y la proteína.</p>
       </div>
 
       <div class="card">
-        <h3>Historial reciente</h3>
-        <div class="row-list" id="swim-historial">
-          <div class="placeholder">Sin sesiones registradas todavía.</div>
-        </div>
+        <h3>Registro de hoy</h3>
+        <div class="row-list" id="comida-lista"></div>
       </div>
 
       <div class="card">
-        <h3>Herramientas</h3>
-        <div class="placeholder">
-          Próximamente: cronómetro, descansos automáticos y ritmos por 100 m.
+        <h3>Menú de la semana</h3>
+        <div class="stat-label" id="comida-menu-nota" style="margin-bottom:10px;"></div>
+        <div class="table-wrap">
+          <table class="plan-table" id="comida-menu-tabla"></table>
         </div>
+        <div id="comida-desayunos" class="stat-label" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>Lista de la compra semanal</h3>
+        <div class="stat-label" id="compra-nota" style="margin-bottom:10px;">Para el menú de enero (Dieta &amp; Disciplina). Ve marcando en el súper; se guarda por semana.</div>
+        <div class="stat-label" id="compra-progreso" style="margin-bottom:8px;"></div>
+        <div id="compra-lista"></div>
+        <button class="btn secondary" id="btn-compra-reset" style="width:100%;margin-top:10px;">Desmarcar todo</button>
       </div>
     </section>
 
-    <!-- CALISTENIA -->
-    <section id="section-calistenia" class="section">
-      <h2>Calistenia</h2>
+    <!-- ENTRENO -->
+    <section id="section-entreno" class="section">
+      <h2>Entreno</h2>
 
       <div class="card">
-        <h3>Registrar ejercicio</h3>
-        <label for="input-cal-ejercicio">Ejercicio</label>
+        <div class="day-picker" id="entreno-dias"></div>
+      </div>
+
+      <div class="card">
+        <div class="session-title" id="entreno-nombre">—</div>
+        <div class="stat-label" id="entreno-meta"></div>
+        <p class="session-intro" id="entreno-intro"></p>
+        <div id="entreno-bloques"></div>
+        <div class="warning" id="entreno-aviso" style="display:none;"></div>
+      </div>
+
+      <div class="card" id="entreno-completar-card">
+        <h3>Completar sesión</h3>
+        <div class="grid-2">
+          <div id="entreno-metros-wrap">
+            <label for="input-ses-metros">Metros</label>
+            <input type="number" id="input-ses-metros" inputmode="numeric">
+          </div>
+          <div>
+            <label for="input-ses-min">Minutos</label>
+            <input type="number" id="input-ses-min" inputmode="numeric">
+          </div>
+          <div>
+            <label for="input-ses-rpe">Esfuerzo (1-10)</label>
+            <input type="number" id="input-ses-rpe" min="1" max="10" inputmode="numeric" placeholder="Ej. 6">
+          </div>
+          <div>
+            <label for="input-ses-hombro">Hombro (0-10)</label>
+            <input type="number" id="input-ses-hombro" min="0" max="10" inputmode="numeric" placeholder="Ej. 1">
+          </div>
+        </div>
+        <label for="input-ses-nota">Notas</label>
+        <input type="text" id="input-ses-nota" placeholder="Pesos usados, sensaciones…">
+        <button class="btn" id="btn-ses-completar" style="width:100%;">✅ Sesión completada</button>
+        <div class="done-banner" id="entreno-hecho" style="display:none;"></div>
+      </div>
+
+      <div class="card">
+        <h3>Registro libre</h3>
+        <label for="input-swim-metros">Natación extra (metros)</label>
+        <div class="inline-row">
+          <input type="number" id="input-swim-metros" inputmode="numeric" placeholder="Ej. 1000">
+          <button class="btn" id="btn-guardar-swim">+</button>
+        </div>
+        <label for="input-cal-ejercicio">Ejercicio suelto</label>
         <select id="input-cal-ejercicio">
           <option>Flexiones</option>
           <option>Sentadillas</option>
@@ -167,76 +235,99 @@
           <option>Dominadas asistidas</option>
           <option>Fondos</option>
           <option>Plancha (segundos)</option>
-          <option>Hollow Hold (segundos)</option>
-          <option>Bird Dog</option>
           <option>Dead Bug</option>
+          <option>Caminar (minutos)</option>
         </select>
-        <label for="input-cal-reps">Repeticiones / series</label>
-        <input type="number" id="input-cal-reps" placeholder="Ej. 3x12">
-        <button id="btn-guardar-cal">Guardar</button>
-      </div>
-
-      <div class="card">
-        <h3>Historial reciente</h3>
-        <div class="row-list" id="cal-historial">
-          <div class="placeholder">Sin registros todavía.</div>
+        <div class="inline-row">
+          <input type="text" id="input-cal-reps" placeholder="Ej. 3x12">
+          <button class="btn" id="btn-guardar-cal">+</button>
         </div>
       </div>
 
       <div class="card">
-        <h3>Progresiones y récords</h3>
-        <div class="placeholder">Próximamente: seguimiento de progresiones y mejores marcas por ejercicio.</div>
+        <h3>Historial</h3>
+        <div class="row-list" id="entreno-historial"></div>
       </div>
     </section>
 
-    <!-- SALUD -->
-    <section id="section-salud" class="section">
-      <h2>Salud</h2>
-
-      <div class="card">
-        <h3>Registro diario</h3>
-        <label for="input-cintura">Cintura (cm)</label>
-        <input type="number" step="0.1" id="input-cintura" placeholder="Ej. 92.5">
-        <label for="input-sueno">Horas de sueño</label>
-        <input type="number" step="0.5" id="input-sueno" placeholder="Ej. 7.5">
-        <label for="input-animo">Estado de ánimo (1-5)</label>
-        <input type="number" min="1" max="5" id="input-animo" placeholder="Ej. 4">
-        <label for="input-lumbar">Dolor lumbar (0-10)</label>
-        <input type="number" min="0" max="10" id="input-lumbar" placeholder="Ej. 2">
-        <label for="input-hombro">Molestias de hombro (0-10)</label>
-        <input type="number" min="0" max="10" id="input-hombro" placeholder="Ej. 1">
-        <button id="btn-guardar-salud">Guardar registro de hoy</button>
-      </div>
-
-      <div class="card">
-        <h3>Fotos mensuales</h3>
-        <div class="placeholder">Próximamente: galería de fotos de progreso mensuales.</div>
-      </div>
-    </section>
-
-    <!-- ESTADÍSTICAS -->
-    <section id="section-estadisticas" class="section">
-      <h2>Estadísticas</h2>
+    <!-- PROGRESO -->
+    <section id="section-progreso" class="section">
+      <h2>Progreso</h2>
 
       <div class="card">
         <h3>Peso</h3>
-        <canvas id="chart-stats-weight" height="180"></canvas>
+        <div class="grid-2">
+          <div><div class="stat-value" id="prog-peso">—</div><div class="stat-label">Actual</div></div>
+          <div><div class="stat-value" id="prog-peso-obj">—</div><div class="stat-label">Objetivo</div></div>
+        </div>
+        <div class="progress-bar"><div id="prog-peso-bar" style="width:0%"></div></div>
+        <div class="stat-label" id="prog-peso-txt" style="margin-top:6px;"></div>
       </div>
 
       <div class="card">
-        <h3>Cintura</h3>
-        <canvas id="chart-stats-waist" height="180"></canvas>
+        <h3>Cintura (lo que más importa)</h3>
+        <div class="grid-2">
+          <div><div class="stat-value" id="prog-cintura">—</div><div class="stat-label">Actual</div></div>
+          <div><div class="stat-value" id="prog-cintura-obj">—</div><div class="stat-label">Objetivo</div></div>
+        </div>
+        <div class="progress-bar amber"><div id="prog-cintura-bar" style="width:0%"></div></div>
+        <div class="stat-label" id="prog-ratio" style="margin-top:6px;"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card"><div class="stat-value" id="prog-imc">—</div><div class="stat-label">IMC</div></div>
+        <div class="card"><div class="stat-value" id="prog-racha">0</div><div class="stat-label">Días seguidos cumpliendo</div></div>
+        <div class="card"><div class="stat-value" id="prog-sinalcohol">0/7</div><div class="stat-label">Días sin alcohol (7 días)</div></div>
+        <div class="card"><div class="stat-value" id="prog-km">0.0</div><div class="stat-label">km nadados</div></div>
+        <div class="card"><div class="stat-value" id="prog-med">0/7</div><div class="stat-label" id="prog-med-label">Medicación (7 días)</div></div>
+        <div class="card"><div class="stat-value" id="prog-sesiones">0</div><div class="stat-label">Sesiones (7 días)</div></div>
       </div>
 
       <div class="card">
-        <h3>Kilómetros nadados (acumulado)</h3>
-        <canvas id="chart-stats-swim" height="180"></canvas>
+        <h3>Registrar peso</h3>
+        <div class="inline-row">
+          <input type="number" step="0.1" id="input-peso" inputmode="decimal" placeholder="En ayunas, sin ropa. Ej. 88.5">
+          <button class="btn" id="btn-guardar-peso">Guardar</button>
+        </div>
       </div>
 
       <div class="card">
-        <h3>Cervezas por semana</h3>
-        <div class="placeholder">Próximamente, cuando haya más datos registrados.</div>
+        <h3>Registro de salud</h3>
+        <div class="grid-2">
+          <div>
+            <label for="input-cintura">Cintura (cm)</label>
+            <input type="number" step="0.5" id="input-cintura" inputmode="decimal" placeholder="Ombligo, relajado">
+          </div>
+          <div>
+            <label for="input-sueno">Sueño (h)</label>
+            <input type="number" step="0.5" id="input-sueno" inputmode="decimal" placeholder="Ej. 7">
+          </div>
+          <div>
+            <label for="input-tas">Tensión alta</label>
+            <input type="number" id="input-tas" inputmode="numeric" placeholder="Ej. 135">
+          </div>
+          <div>
+            <label for="input-tad">Tensión baja</label>
+            <input type="number" id="input-tad" inputmode="numeric" placeholder="Ej. 85">
+          </div>
+          <div>
+            <label for="input-animo">Ánimo (1-5)</label>
+            <input type="number" min="1" max="5" id="input-animo" inputmode="numeric">
+          </div>
+          <div>
+            <label for="input-hombro">Hombro (0-10)</label>
+            <input type="number" min="0" max="10" id="input-hombro" inputmode="numeric">
+          </div>
+        </div>
+        <button class="btn" id="btn-guardar-salud" style="width:100%;">Guardar registro</button>
+        <div class="row-list" id="prog-tension" style="margin-top:10px;"></div>
       </div>
+
+      <div class="card"><h3>Evolución del peso</h3><canvas id="chart-peso" height="170"></canvas></div>
+      <div class="card"><h3>Evolución de la cintura</h3><canvas id="chart-cintura" height="170"></canvas></div>
+      <div class="card"><h3>Calorías últimos 14 días</h3><canvas id="chart-kcal" height="170"></canvas></div>
+      <div class="card"><h3>Bebidas con alcohol por semana</h3><canvas id="chart-alcohol" height="170"></canvas></div>
+      <div class="card"><h3>Kilómetros nadados (acumulado)</h3><canvas id="chart-swim" height="170"></canvas></div>
     </section>
 
     <!-- COACH IA -->
@@ -247,53 +338,79 @@
         <h3>Configuración</h3>
         <p class="stat-label">Pega aquí la URL de tu Worker (ver worker/README.md).</p>
         <input type="text" id="input-coach-endpoint" placeholder="https://oscarfit78-coach.tu-subdominio.workers.dev">
-        <button id="btn-guardar-endpoint">Guardar</button>
+        <button class="btn" id="btn-guardar-endpoint">Guardar</button>
       </div>
 
       <div class="card" id="coach-chat-card">
         <div class="chat-messages" id="coach-messages"></div>
+        <img id="coach-foto-preview" class="photo-preview small" alt="" style="display:none;">
         <div class="chat-input-row">
-          <input type="text" id="input-coach-mensaje" placeholder="Escribe al Coach IA...">
-          <button id="btn-coach-enviar">➤</button>
+          <label class="photo-btn" for="input-coach-foto">📷</label>
+          <input type="file" id="input-coach-foto" accept="image/*" style="display:none;">
+          <input type="text" id="input-coach-mensaje" placeholder="Escribe o manda una foto…">
+          <button class="btn" id="btn-coach-enviar">➤</button>
         </div>
       </div>
     </section>
 
-    <!-- BACKUPS -->
-    <section id="section-backups" class="section">
-      <h2>Copias de seguridad</h2>
+    <!-- AJUSTES -->
+    <section id="section-ajustes" class="section">
+      <h2>Ajustes</h2>
 
       <div class="card">
-        <h3>Exportar datos</h3>
-        <p class="stat-label">Genera un archivo JSON con todos tus datos (peso, entrenamientos, nutrición, salud, gamificación).</p>
-        <button id="btn-export">Exportar copia de seguridad</button>
+        <h3>Perfil y objetivos</h3>
+        <div class="grid-2">
+          <div><label for="cfg-altura">Altura (m)</label><input type="number" step="0.01" id="cfg-altura" inputmode="decimal"></div>
+          <div><label for="cfg-fecha">Fecha de inicio</label><input type="date" id="cfg-fecha"></div>
+          <div><label for="cfg-peso-ini">Peso inicial (kg)</label><input type="number" step="0.1" id="cfg-peso-ini" inputmode="decimal"></div>
+          <div><label for="cfg-peso-obj">Peso objetivo (kg)</label><input type="number" step="0.1" id="cfg-peso-obj" inputmode="decimal"></div>
+          <div><label for="cfg-cint-ini">Cintura inicial (cm)</label><input type="number" step="0.5" id="cfg-cint-ini" inputmode="decimal"></div>
+          <div><label for="cfg-cint-obj">Cintura objetivo (cm)</label><input type="number" step="0.5" id="cfg-cint-obj" inputmode="decimal"></div>
+          <div><label for="cfg-nombre">Nombre</label><input type="text" id="cfg-nombre"></div>
+          <div><label for="cfg-edad">Edad</label><input type="number" id="cfg-edad" inputmode="numeric"></div>
+          <div><label for="cfg-sexo">Sexo</label><select id="cfg-sexo"><option value="h">Hombre</option><option value="m">Mujer</option></select></div>
+          <div><label for="cfg-medicacion">Medicación diaria</label><input type="text" id="cfg-medicacion" placeholder="Vacío = no recordar"></div>
+        </div>
+        <label class="toggle-row"><input type="checkbox" id="cfg-tension"><span>Tensión alta (avisos en gimnasio)</span></label>
+        <label class="toggle-row"><input type="checkbox" id="cfg-hombro"><span>Molestias de hombro (avisos en piscina)</span></label>
+        <label class="toggle-row"><input type="checkbox" id="cfg-fijos"><span>Objetivos fijos del plan de Oscar (si no, se calculan con tus datos)</span></label>
+        <label for="cfg-notas">Notas de salud para el Coach</label>
+        <input type="text" id="cfg-notas">
+        <div class="stat-label" id="cfg-objetivos" style="margin-bottom:10px;"></div>
+        <button class="btn" id="btn-guardar-perfil" style="width:100%;">Guardar perfil</button>
       </div>
 
       <div class="card">
-        <h3>Importar datos</h3>
-        <p class="stat-label">Restaura tus datos desde un archivo exportado previamente. Esto sustituirá los datos actuales.</p>
+        <h3>Coach IA</h3>
+        <label for="cfg-endpoint">URL del Worker</label>
+        <input type="text" id="cfg-endpoint" placeholder="https://…workers.dev">
+        <button class="btn secondary" id="btn-cfg-endpoint" style="width:100%;">Guardar URL</button>
+      </div>
+
+      <div class="card">
+        <h3>Copias de seguridad</h3>
+        <p class="stat-label">Exporta un JSON con todos tus datos. Hazlo de vez en cuando: si borras la app del iPhone, se pierden.</p>
+        <button class="btn" id="btn-export" style="width:100%;">Exportar copia</button>
+        <label for="input-import" style="margin-top:12px;">Importar copia (sustituye los datos actuales)</label>
         <input type="file" id="input-import" accept="application/json">
-        <button id="btn-import" class="secondary">Importar copia de seguridad</button>
+        <button class="btn secondary" id="btn-import" style="width:100%;">Importar</button>
       </div>
 
       <div class="card">
-        <h3>Borrar todos los datos</h3>
-        <p class="stat-label">Elimina permanentemente todos los registros de este dispositivo.</p>
-        <button id="btn-reset" class="danger">Borrar todo</button>
+        <h3>Zona peligrosa</h3>
+        <button class="btn danger" id="btn-reset" style="width:100%;">Borrar todos los datos</button>
       </div>
     </section>
 
   </main>
 
   <nav class="bottom-nav">
-    <button class="nav-item active" data-section="dashboard"><span class="icon">🏠</span>Inicio</button>
-    <button class="nav-item" data-section="nutricion"><span class="icon">🍽️</span>Nutrición</button>
-    <button class="nav-item" data-section="natacion"><span class="icon">🏊</span>Natación</button>
-    <button class="nav-item" data-section="calistenia"><span class="icon">💪</span>Calistenia</button>
-    <button class="nav-item" data-section="salud"><span class="icon">❤️</span>Salud</button>
-    <button class="nav-item" data-section="estadisticas"><span class="icon">📊</span>Stats</button>
-    <button class="nav-item" data-section="coach"><span class="icon">🤖</span>Coach IA</button>
-    <button class="nav-item" data-section="backups"><span class="icon">☁️</span>Backups</button>
+    <button class="nav-item active" data-section="hoy"><span class="icon">📅</span>Hoy</button>
+    <button class="nav-item" data-section="comida"><span class="icon">🍽️</span>Comida</button>
+    <button class="nav-item" data-section="entreno"><span class="icon">🏋️</span>Entreno</button>
+    <button class="nav-item" data-section="progreso"><span class="icon">📊</span>Progreso</button>
+    <button class="nav-item" data-section="coach"><span class="icon">🤖</span>Coach</button>
+    <button class="nav-item" data-section="ajustes"><span class="icon">⚙️</span>Ajustes</button>
   </nav>
 
 </div>
@@ -302,6 +419,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="js/db.js"></script>
+<script src="js/plan.js"></script>
 <script src="js/gamification.js"></script>
 <script src="js/router.js"></script>
 <script src="js/app.js"></script>

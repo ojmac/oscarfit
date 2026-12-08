@@ -1,7 +1,7 @@
 /* db.js — Capa de acceso a datos con IndexedDB para Oscar Fit 78 */
 
 const DB_NAME = 'oscarfit78';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const STORES = [
   { name: 'profile', keyPath: 'id' },
@@ -16,7 +16,9 @@ const STORES = [
   { name: 'coachMessages', keyPath: 'id', autoIncrement: true, indexes: ['date'] },
   { name: 'achievements', keyPath: 'id' },
   { name: 'gamification', keyPath: 'id' },
-  { name: 'settings', keyPath: 'id' }
+  { name: 'settings', keyPath: 'id' },
+  { name: 'sessions', keyPath: 'id', autoIncrement: true, indexes: ['date'] },
+  { name: 'checklist', keyPath: 'date' }
 ];
 
 let dbInstance = null;
@@ -123,10 +125,14 @@ const DB = {
     for (const store of STORES) {
       if (!dump[store.name]) continue;
       await DB.clear(store.name);
-      const s = await tx(store.name, 'readwrite');
-      for (const item of dump[store.name]) {
-        s.put(item);
-      }
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const t = db.transaction(store.name, 'readwrite');
+        const s = t.objectStore(store.name);
+        for (const item of dump[store.name]) s.put(item);
+        t.oncomplete = () => resolve();
+        t.onerror = () => reject(t.error);
+      });
     }
     return true;
   },
