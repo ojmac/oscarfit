@@ -523,6 +523,23 @@ function howTo(nombre) {
   };
 }
 
+/* ---------------- CUPO DE ALCOHOL ---------------- */
+// Bajada progresiva semana a semana (clave = lunes de la semana). Si una semana no está, se usa el de su fase.
+// Los días especiales (comida de empresa, Navidad) no cuentan para el cupo.
+
+const CUPOS = {
+  '2026-12-07': { cupo: 20, secosMin: 1 }, // empieza el miércoles 9
+  '2026-12-14': { cupo: 28, secosMin: 1 },
+  '2026-12-21': { cupo: 26, secosMin: 1 },
+  '2026-12-28': { cupo: 24, secosMin: 1 },
+  '2027-01-04': { cupo: 22, secosMin: 2 },
+  '2027-01-11': { cupo: 20, secosMin: 2 },
+  '2027-01-18': { cupo: 18, secosMin: 2 },
+  '2027-01-25': { cupo: 16, secosMin: 2 },
+  '2027-02-01': { cupo: 14, secosMin: 2 },
+  '2027-02-08': { cupo: 12, secosMin: 2 }
+};
+
 /* ---------------- FASES ---------------- */
 
 const PHASES = [
@@ -531,7 +548,7 @@ const PHASES = [
     nombre: 'Fase 1 · Arranque',
     desde: '2026-12-09',
     hasta: '2026-12-22',
-    objetivo: 'Empezar sin agobios: rutina mañanera diaria, 3 sesiones a la semana donde quieras (casa, piscina o gimnasio) y un cupo semanal de bebidas que repartes tú, con 2 días secos.',
+    objetivo: 'Empezar sin agobios: rutina mañanera diaria, 3 sesiones a la semana donde quieras (casa, piscina o gimnasio) y un cupo semanal de bebidas que repartes tú y que baja poco a poco, con al menos 1 día seco.',
     kcal: 2300,
     prot: 140,
     sesionesSemana: 3,
@@ -540,10 +557,9 @@ const PHASES = [
       B: { casa: 'casaB', piscina: 'piscinaSuave', gym: 'gymB' }
     },
     // Cupo semanal de bebidas con alcohol (tú las repartes). Semana del 7: arranca el miércoles 9
-    cupoSemana: 12,
-    cupoFechas: { '2026-12-07': 8 },
-    secosMin: 2,
-    maxDia: 3,
+    cupoSemana: 28,
+    secosMin: 1,
+    maxDia: 6,
     diasEspeciales: ['2026-12-18'],
     notaMenu: 'Todavía sin dieta estricta: sigue el menú como guía. El margen hasta tu objetivo es para las bebidas de los días que tocan.'
   },
@@ -560,9 +576,9 @@ const PHASES = [
       A: { casa: 'casaA', piscina: 'piscinaSuave', gym: 'gymCorto' },
       B: { casa: 'casaB', piscina: 'piscinaSuave', gym: 'gymCorto' }
     },
-    cupoSemana: 14, // los días especiales no cuentan para el cupo
-    secosMin: 2,
-    maxDia: 3,
+    cupoSemana: 24, // los días especiales no cuentan para el cupo
+    secosMin: 1,
+    maxDia: 6,
     diasEspeciales: ['2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01', '2027-01-05', '2027-01-06'],
     notaMenu: 'Días normales: menú del plan. Días especiales: disfruta con las reglas de abajo.'
   },
@@ -579,9 +595,9 @@ const PHASES = [
       A: { casa: 'casaA', piscina: 'piscinaTecnica', gym: 'gymA3' },
       B: { casa: 'casaB', piscina: 'piscinaLarga', gym: 'gymB' }
     },
-    cupoSemana: 6,
-    secosMin: 3,
-    maxDia: 3,
+    cupoSemana: 12,
+    secosMin: 2,
+    maxDia: 5,
     notaMenu: 'Déficit de unos 500 kcal al día. Las bebidas del fin de semana cuentan dentro del objetivo.'
   },
   {
@@ -597,9 +613,9 @@ const PHASES = [
       A: { casa: 'casaA', piscina: 'piscinaTecnica', gym: 'gymA3' },
       B: { casa: 'casaB', piscina: 'piscinaLarga', gym: 'gymB' }
     },
-    cupoSemana: 8,
+    cupoSemana: 10,
     secosMin: 3,
-    maxDia: 3,
+    maxDia: 4,
     notaMenu: 'Vuelta a mantenimiento: algo más de margen, mismos hábitos.'
   }
 ];
@@ -634,8 +650,8 @@ const Plan = {
   weekCupo(dateStr) {
     const mon = this.mondayOf(dateStr);
     const ph = this.phaseFor(mon < PHASES[0].desde ? PHASES[0].desde : mon);
-    const cupo = ph.cupoFechas && mon in ph.cupoFechas ? ph.cupoFechas[mon] : ph.cupoSemana;
-    return { cupo, secosMin: ph.secosMin, maxDia: ph.maxDia, bonusMax: 3 };
+    const c = CUPOS[mon];
+    return { cupo: c ? c.cupo : ph.cupoSemana, secosMin: c ? c.secosMin : ph.secosMin, maxDia: ph.maxDia, bonusMax: 3 };
   },
 
   sessionIdFor(phase, dateStr, lugar = this.lugarFor(dateStr)) {
