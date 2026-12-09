@@ -36,7 +36,8 @@ async function buildContextSummary() {
   lines.push(`FASE: ${plan.phase.nombre} (${plan.phase.desde} a ${plan.phase.hasta}). ${plan.phase.objetivo} Objetivo diario: ${plan.kcal} kcal, ${plan.prot} g proteína.`);
 
   const st = await AppData.statusForDate(today);
-  const lim = plan.limiteAlcohol === null ? 'día especial' : (plan.copaComida ? 'día sin alcohol, solo 1 copa de vino con la comida' : plan.limiteAlcohol);
+  const wa = await AppData.weekAlcohol(today);
+  const lim = plan.limiteAlcohol === null ? 'día especial, no cuenta para el cupo' : `máx. ${plan.limiteAlcohol}/día; semana ${wa.usadas} de ${wa.total} (cupo ${wa.cupo} + bonus ${wa.bonus}), días secos ${wa.secos}/${wa.secosMin}${wa.hoyDebeSerSeco ? ', HOY DEBE SER SECO para cumplir el mínimo' : ''}`;
   lines.push(`HOY (${plan.diaNombre} ${today}${plan.especial ? ', día especial de Navidad' : ''}): toca "${plan.session.nombre}" → ${st.sesiones.length ? 'HECHO' : 'pendiente'}. Rutina mañanera: ${st.mananaHecha ? 'hecha' : 'no'}. ${st.tieneMedicacion ? `Medicación: ${st.losartan ? 'tomada' : 'NO marcada'}.` : ''} Comido: ${st.intake.kcal} kcal (${st.intake.kcalBebida} de bebidas), ${st.intake.prot} g proteína. Alcohol: ${st.intake.drinks.alcoholicas} (límite ${lim}). Agua: ${st.agua} vasos.`);
   if (st.intake.meals.length) {
     lines.push('COMIDAS DE HOY: ' + st.intake.meals.map((m) => `${m.momento}: ${m.desc} (${m.kcal || 0} kcal, ${m.prot || 0} g)`).join(' | '));
@@ -47,8 +48,8 @@ async function buildContextSummary() {
   for (let i = 1; i <= 7; i++) {
     const d = addDays(today, -i);
     const s = await AppData.statusForDate(d);
-    const l = s.plan.limiteAlcohol === null ? 'libre' : s.plan.limiteAlcohol;
-    lines.push(`- ${s.plan.diaNombre.slice(0, 3)} ${d}: entreno "${s.plan.session.nombre}" ${s.sesiones.length ? 'hecho' : (s.plan.session.tipo === 'descanso' ? '(descanso)' : 'NO hecho')}; mañanera ${s.mananaHecha ? 'sí' : 'no'}; alcohol ${s.intake.drinks.alcoholicas}/${l}; ${s.intake.kcal} kcal, ${s.intake.prot} g prot${s.tieneMedicacion ? `; medicación ${s.losartan ? 'sí' : 'no'}` : ''}`);
+    const l = s.plan.limiteAlcohol === null ? 'especial' : `máx ${s.plan.limiteAlcohol}`;
+    lines.push(`- ${s.plan.diaNombre.slice(0, 3)} ${d}: entreno "${s.plan.session.nombre}" ${s.sesiones.length ? 'hecho' : (s.plan.session.tipo === 'descanso' ? '(descanso)' : 'NO hecho')}; mañanera ${s.mananaHecha ? 'sí' : 'no'}; alcohol ${s.intake.drinks.alcoholicas} (${l}); ${s.intake.kcal} kcal, ${s.intake.prot} g prot${s.tieneMedicacion ? `; medicación ${s.losartan ? 'sí' : 'no'}` : ''}`);
   }
 
   const weights = (await DB.getAll('weightLogs')).sort((a, b) => a.date.localeCompare(b.date)).slice(-6);

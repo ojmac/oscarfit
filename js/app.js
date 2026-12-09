@@ -148,6 +148,38 @@ function lugarPickerHtml(plan) {
       <span class="li">${l.icon}</span><span>${l.label}</span></button>`).join('') + '</div>';
 }
 
+// Cupo semanal de alcohol: bebidas usadas (sin contar días especiales), días secos y bonus por caminata
+async function weekAlcohol(dateStr) {
+  const mon = Plan.mondayOf(dateStr);
+  const today = todayStr();
+  const { cupo, secosMin, maxDia, bonusMax } = Plan.weekCupo(dateStr);
+  let usadas = 0, secos = 0, bonus = 0, diasQuedan = 0;
+  const porDia = {};
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(mon, i);
+    if (d > today) { diasQuedan++; continue; }
+    if (Plan.profile && d < Plan.profile.fechaInicio) continue;
+    const n = (await drinksForDate(d)).alcoholicas;
+    porDia[d] = n;
+    if (d === today) diasQuedan++;
+    const esp = Plan.isEspecial(d);
+    if (!esp) usadas += n;
+    if (n === 0 && d < today) secos++;
+    const ch = await getChecklist(d);
+    const ses = (await sessionsForDate(d)).some((x) => ['casa', 'gym', 'piscina'].includes(x.tipo));
+    if (ch.caminata45 && ses) bonus++;
+  }
+  bonus = Math.min(bonus, bonusMax);
+  const total = cupo + bonus;
+  const hoyN = porDia[today] || 0;
+  const hoySeco = hoyN === 0;
+  // ¿Hace falta que hoy sea seco para llegar al mínimo de días secos?
+  const secosContandoHoy = secos + (hoySeco ? 1 : 0);
+  const faltanSecos = Math.max(0, secosMin - secos);
+  const hoyDebeSerSeco = faltanSecos >= diasQuedan && diasQuedan > 0;
+  return { cupo, bonus, total, usadas, secos, secosContandoHoy, secosMin, maxDia, faltanSecos, diasQuedan, hoyDebeSerSeco, porDia, quedan: Math.max(0, total - usadas) };
+}
+
 async function weekSessionsCount(dateStr) {
   const mon = Plan.mondayOf(dateStr);
   const sun = addDays(mon, 6);
@@ -211,11 +243,12 @@ async function statusForDate(date) {
   const sesionHecha = sesiones.length > 0;
   const cumplido = sesionHecha && (plan.session.tipo !== 'minimo' || mananaHecha);
   const alcoholOk = plan.limiteAlcohol === null ? true : intake.drinks.alcoholicas <= plan.limiteAlcohol;
+  const caminata45 = !!check.caminata45;
   const protOk = intake.prot >= plan.prot * 0.9;
   return {
     plan, check, sesiones, mananaHecha, intake, agua,
     losartan: !!check.losartan,
-    sesionHecha, cumplido, alcoholOk, protOk,
+    sesionHecha, cumplido, alcoholOk, protOk, caminata45,
     tieneMedicacion: !!(Plan.profile && Plan.profile.medicacion),
     perfecto: (!(Plan.profile && Plan.profile.medicacion) || !!check.losartan) && cumplido && alcoholOk
   };
@@ -234,7 +267,7 @@ async function addMeal(meal) {
   await DB.add('meals', { date: todayStr(), ts: Date.now(), ...meal });
 }
 
-window.AppData = { getProfile, intakeForDate, drinksForDate, statusForDate, sessionsForDate, latestWeight, latestWaist, addMeal, hasAnyRecord };
+window.AppData = { weekAlcohol, getProfile, intakeForDate, drinksForDate, statusForDate, sessionsForDate, latestWeight, latestWaist, addMeal, hasAnyRecord };
 
 /* ---------------- HOY ---------------- */
 
@@ -254,12 +287,15 @@ async function renderHoy() {
   document.getElementById('hoy-fase-objetivo').textContent = plan.phase.objetivo;
 
   // Checklist
-  const limTxt = plan.limiteAlcohol === null ? 'día especial, con cabeza' : (plan.copaComida ? 'día sin alcohol: solo 1 copa con la comida' : (plan.limiteAlcohol === 0 ? 'hoy sin alcohol' : `máx. ${plan.limiteAlcohol}`));
+  const wa = await weekAlcohol(today);
+  const semanaOk = wa.usadas <= wa.total;
+  const limTxt = plan.limiteAlcohol === null ? 'día especial, con cabeza' : `semana ${wa.usadas}/${wa.total}`;
   const items = [
     ...(st.tieneMedicacion ? [{ id: 'losartan', label: `💊 ${Plan.profile.medicacion}`, ok: st.losartan, manual: true }] : []),
     { id: 'manana', label: '☀️ Rutina mañanera (10 min)', ok: st.mananaHecha, manual: true },
     { id: 'entreno', label: `${Plan.LUGARES[plan.lugar] ? Plan.LUGARES[plan.lugar].icon : '🎄'} ${plan.session.nombre}`, ok: st.sesionHecha },
-    { id: 'alcohol', label: `🍺 Alcohol: ${st.intake.drinks.alcoholicas} (${limTxt})`, ok: st.alcoholOk, bad: !st.alcoholOk },
+    { id: 'caminata45', label: '🚶 Caminata de 45 min (+1 🍺 al cupo si además entrenas)', ok: st.caminata45, manual: true },
+    { id: 'alcohol', label: `🍺 Hoy ${st.intake.drinks.alcoholicas} · ${limTxt}`, ok: st.alcoholOk && semanaOk, bad: !st.alcoholOk || !semanaOk },
     { id: 'prot', label: `🥩 Proteína ${st.intake.prot} / ${plan.prot} g`, ok: st.protOk },
     { id: 'agua', label: `💧 Agua ${st.agua} / 8 vasos`, ok: st.agua >= 8 }
   ];
@@ -308,22 +344,25 @@ async function renderHoy() {
     }).join('');
   }
 
-  // Bebidas
-  const lim = plan.limiteAlcohol;
+  // Bebidas: cupo semanal
   const n = st.intake.drinks.alcoholicas;
   const estado = document.getElementById('hoy-alcohol-estado');
-  if (lim === null) {
+  if (plan.limiteAlcohol === null) {
     estado.className = 'drink-status';
-    estado.textContent = `Día especial: ${n} bebidas con alcohol. Agua entre copa y copa.`;
-  } else if (plan.copaComida) {
-    estado.className = `drink-status ${n > 1 ? 'bad' : 'ok'}`;
-    estado.textContent = n > 1 ? `Hoy era día sin alcohol (máx. 1 copa con la comida) y llevas ${n}.` : 'Día sin alcohol: como mucho 1 copa de vino con la comida. Por la noche, nada.';
-  } else if (lim === 0) {
-    estado.className = `drink-status ${n > 0 ? 'bad' : 'ok'}`;
-    estado.textContent = n > 0 ? `Hoy tocaba sin alcohol y llevas ${n}. Mañana se vuelve al plan.` : 'Hoy toca día sin alcohol. Si apetece, 0,0.';
+    estado.innerHTML = `🎄 Día especial: ${n} bebidas con alcohol (no cuentan para el cupo). Agua entre copa y copa.`;
   } else {
-    estado.className = `drink-status ${n > lim ? 'bad' : (n === lim ? 'warn' : 'ok')}`;
-    estado.textContent = n > lim ? `Te has pasado: ${n} de ${lim}.` : `${n} de ${lim} permitidas hoy.${n >= 2 && n < lim ? ' A partir de aquí, mejor 0,0.' : ''}`;
+    const lineas = [];
+    let cls = 'ok';
+    lineas.push(`<b>Semana: ${wa.usadas} de ${wa.total}</b>${wa.bonus ? ` (${wa.cupo} + ${wa.bonus} de bonus)` : ''} · te quedan ${wa.quedan}`);
+    lineas.push(`Días secos: ${wa.secos} de ${wa.secosMin} mínimo${wa.faltanSecos ? '' : ' ✅'}`);
+    if (wa.usadas > wa.total) { cls = 'bad'; lineas.push('Te has pasado del cupo de la semana. El lunes empieza otra.'); }
+    else if (n > plan.limiteAlcohol) { cls = 'bad'; lineas.push(`Hoy llevas ${n}: el máximo por día es ${plan.limiteAlcohol}.`); }
+    else if (wa.hoyDebeSerSeco && n === 0) { cls = 'warn'; lineas.push('Hoy tiene que ser día seco para llegar al mínimo de la semana. 0,0 o agua con gas.'); }
+    else if (wa.hoyDebeSerSeco && n > 0) { cls = 'bad'; lineas.push('Hoy tocaba día seco para cumplir el mínimo semanal.'); }
+    else if (n >= 2 && n < plan.limiteAlcohol) { cls = 'warn'; lineas.push('A partir de aquí, mejor 0,0.'); }
+    else if (n === plan.limiteAlcohol) { cls = 'warn'; lineas.push('Máximo de hoy alcanzado.'); }
+    estado.className = `drink-status ${cls}`;
+    estado.innerHTML = lineas.join('<br>');
   }
   document.getElementById('hoy-drink-buttons').innerHTML = Object.entries(Plan.DRINKS).map(([k, d]) =>
     `<button class="btn secondary drink-btn" data-drink="${k}">${d.icon}<span>${esc(d.label)}</span></button>`).join('');
@@ -344,7 +383,7 @@ async function renderHoy() {
     <button class="week-day ${d.date === today ? 'today' : ''} ${weekDone[i] ? 'done' : ''}" data-goto-day="${d.date}">
       <span class="wd">${d.diaNombre.slice(0, 2)}</span>
       <span class="wi">${weekDone[i] ? typeIcon(weekDone[i].tipo) : (d.date < today ? '·' : typeIcon(d.session.tipo, d.especial))}</span>
-      <span class="wl">${d.copaComida ? '🍷≤1' : d.limiteAlcohol === 0 ? '🚫🍺' : (d.limiteAlcohol === null ? '🎄' : `🍺≤${d.limiteAlcohol}`)}</span>
+      <span class="wl">${d.especial ? '🎄' : (d.date in wa.porDia ? (wa.porDia[d.date] ? `🍺${wa.porDia[d.date]}` : '💧') : '')}</span>
     </button>`).join('');
 }
 
@@ -729,6 +768,15 @@ function wireEvents() {
       await renderHoy();
     }
 
+    if (t.dataset.check === 'caminata45') {
+      const c = await getChecklist(today);
+      c.caminata45 = !c.caminata45;
+      await DB.put('checklist', c);
+      if (c.caminata45) showToast('🚶 Caminata apuntada. Si además entrenas hoy, +1 al cupo');
+      await renderHoy();
+      return;
+    }
+
     if (t.dataset.check === 'losartan') {
       const c = await getChecklist(today);
       c.losartan = !c.losartan;
@@ -755,7 +803,13 @@ function wireEvents() {
       await renderHoy();
       const plan = Plan.dayPlan(today);
       const n = (await drinksForDate(today)).alcoholicas;
-      if (d.alcohol && plan.limiteAlcohol !== null && n > plan.limiteAlcohol) showToast('⚠️ Por encima del límite de hoy');
+      if (d.alcohol && plan.limiteAlcohol !== null) {
+        const wa2 = await weekAlcohol(today);
+        if (wa2.usadas > wa2.total) showToast('⚠️ Cupo semanal superado');
+        else if (n > plan.limiteAlcohol) showToast('⚠️ Por encima del máximo de hoy');
+        else if (wa2.hoyDebeSerSeco) showToast('⚠️ Hoy tocaba día seco para el mínimo semanal');
+        else showToast(`Te quedan ${wa2.quedan} esta semana`);
+      }
     }
 
     if (t.dataset.delDrink) {

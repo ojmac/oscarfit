@@ -531,7 +531,7 @@ const PHASES = [
     nombre: 'Fase 1 · Arranque',
     desde: '2026-12-09',
     hasta: '2026-12-22',
-    objetivo: 'Empezar sin agobios: rutina mañanera diaria, 3 sesiones a la semana donde quieras (casa, piscina o gimnasio) y bajar el alcohol poco a poco.',
+    objetivo: 'Empezar sin agobios: rutina mañanera diaria, 3 sesiones a la semana donde quieras (casa, piscina o gimnasio) y un cupo semanal de bebidas que repartes tú, con 2 días secos.',
     kcal: 2300,
     prot: 140,
     sesionesSemana: 3,
@@ -539,9 +539,11 @@ const PHASES = [
       A: { casa: 'casaA', piscina: 'piscinaSuave', gym: 'gymA' },
       B: { casa: 'casaB', piscina: 'piscinaSuave', gym: 'gymB' }
     },
-    // Semana 1: 2 días sin alcohol (mié y jue). Desde el lunes 14: 3 días (lun, mar, mié)
-    alcohol: { 1: 0, 2: 0, 3: 0, 4: 3, 5: 3, 6: 3, 0: 3 },
-    alcoholFechas: { '2026-12-10': 0 },
+    // Cupo semanal de bebidas con alcohol (tú las repartes). Semana del 7: arranca el miércoles 9
+    cupoSemana: 12,
+    cupoFechas: { '2026-12-07': 8 },
+    secosMin: 2,
+    maxDia: 3,
     diasEspeciales: ['2026-12-18'],
     notaMenu: 'Todavía sin dieta estricta: sigue el menú como guía. El margen hasta tu objetivo es para las bebidas de los días que tocan.'
   },
@@ -558,7 +560,9 @@ const PHASES = [
       A: { casa: 'casaA', piscina: 'piscinaSuave', gym: 'gymCorto' },
       B: { casa: 'casaB', piscina: 'piscinaSuave', gym: 'gymCorto' }
     },
-    alcohol: { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 0: 2 },
+    cupoSemana: 14, // los días especiales no cuentan para el cupo
+    secosMin: 2,
+    maxDia: 3,
     diasEspeciales: ['2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01', '2027-01-05', '2027-01-06'],
     notaMenu: 'Días normales: menú del plan. Días especiales: disfruta con las reglas de abajo.'
   },
@@ -575,7 +579,9 @@ const PHASES = [
       A: { casa: 'casaA', piscina: 'piscinaTecnica', gym: 'gymA3' },
       B: { casa: 'casaB', piscina: 'piscinaLarga', gym: 'gymB' }
     },
-    alcohol: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 2, 6: 2, 0: 0 },
+    cupoSemana: 6,
+    secosMin: 3,
+    maxDia: 3,
     notaMenu: 'Déficit de unos 500 kcal al día. Las bebidas del fin de semana cuentan dentro del objetivo.'
   },
   {
@@ -591,7 +597,9 @@ const PHASES = [
       A: { casa: 'casaA', piscina: 'piscinaTecnica', gym: 'gymA3' },
       B: { casa: 'casaB', piscina: 'piscinaLarga', gym: 'gymB' }
     },
-    alcohol: { 1: 0, 2: 0, 3: 0, 4: 2, 5: 2, 6: 3, 0: 0 },
+    cupoSemana: 8,
+    secosMin: 3,
+    maxDia: 3,
     notaMenu: 'Vuelta a mantenimiento: algo más de margen, mismos hábitos.'
   }
 ];
@@ -620,6 +628,14 @@ const Plan = {
 
   focoFor(dateStr) {
     return this.focos[dateStr] || 'A';
+  },
+
+  // Cupo semanal: lo marca la fase del lunes de esa semana
+  weekCupo(dateStr) {
+    const mon = this.mondayOf(dateStr);
+    const ph = this.phaseFor(mon < PHASES[0].desde ? PHASES[0].desde : mon);
+    const cupo = ph.cupoFechas && mon in ph.cupoFechas ? ph.cupoFechas[mon] : ph.cupoSemana;
+    return { cupo, secosMin: ph.secosMin, maxDia: ph.maxDia, bonusMax: 3 };
   },
 
   sessionIdFor(phase, dateStr, lugar = this.lugarFor(dateStr)) {
@@ -670,11 +686,7 @@ const Plan = {
     const opciones = especial ? null : Object.fromEntries(
       Object.keys(this.LUGARES).map((l) => [l, SESSIONS[this.sessionIdFor(phase, dateStr, l)]])
     );
-    const fechaAlc = phase.alcoholFechas && dateStr in phase.alcoholFechas ? phase.alcoholFechas[dateStr] : undefined;
-    let limiteAlcohol = especial ? null : (fechaAlc !== undefined ? fechaAlc : phase.alcohol[dow]);
-    // Hasta fin de año, los días sin alcohol admiten 1 copa de vino con la comida (paso intermedio)
-    const copaComida = limiteAlcohol === 0 && dateStr <= '2026-12-31';
-    if (copaComida) limiteAlcohol = 1;
+    const limiteAlcohol = especial ? null : phase.maxDia; // máximo por día; el control real es el cupo semanal
     const { kcal, prot } = this.targets(phase);
     const f = this.portionFactor();
     const scale = (c) => (f === 1 ? c : { ...c, kcal: Math.round(c.kcal * f / 10) * 10, prot: Math.round(c.prot * f) });
@@ -706,7 +718,6 @@ const Plan = {
       manana: SESSIONS.manana,
       avisos,
       limiteAlcohol,
-      copaComida,
       comidas,
       factorRaciones: f,
       reglas: especial ? REGLAS_DIA_ESPECIAL : [],
