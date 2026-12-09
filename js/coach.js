@@ -36,7 +36,7 @@ async function buildContextSummary() {
   lines.push(`FASE: ${plan.phase.nombre} (${plan.phase.desde} a ${plan.phase.hasta}). ${plan.phase.objetivo} Objetivo diario: ${plan.kcal} kcal, ${plan.prot} g proteína.`);
 
   const st = await AppData.statusForDate(today);
-  const lim = plan.limiteAlcohol === null ? 'día especial' : plan.limiteAlcohol;
+  const lim = plan.limiteAlcohol === null ? 'día especial' : (plan.copaComida ? 'día sin alcohol, solo 1 copa de vino con la comida' : plan.limiteAlcohol);
   lines.push(`HOY (${plan.diaNombre} ${today}${plan.especial ? ', día especial de Navidad' : ''}): toca "${plan.session.nombre}" → ${st.sesiones.length ? 'HECHO' : 'pendiente'}. Rutina mañanera: ${st.mananaHecha ? 'hecha' : 'no'}. ${st.tieneMedicacion ? `Medicación: ${st.losartan ? 'tomada' : 'NO marcada'}.` : ''} Comido: ${st.intake.kcal} kcal (${st.intake.kcalBebida} de bebidas), ${st.intake.prot} g proteína. Alcohol: ${st.intake.drinks.alcoholicas} (límite ${lim}). Agua: ${st.agua} vasos.`);
   if (st.intake.meals.length) {
     lines.push('COMIDAS DE HOY: ' + st.intake.meals.map((m) => `${m.momento}: ${m.desc} (${m.kcal || 0} kcal, ${m.prot || 0} g)`).join(' | '));

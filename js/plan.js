@@ -671,7 +671,10 @@ const Plan = {
       Object.keys(this.LUGARES).map((l) => [l, SESSIONS[this.sessionIdFor(phase, dateStr, l)]])
     );
     const fechaAlc = phase.alcoholFechas && dateStr in phase.alcoholFechas ? phase.alcoholFechas[dateStr] : undefined;
-    const limiteAlcohol = especial ? null : (fechaAlc !== undefined ? fechaAlc : phase.alcohol[dow]);
+    let limiteAlcohol = especial ? null : (fechaAlc !== undefined ? fechaAlc : phase.alcohol[dow]);
+    // Hasta fin de año, los días sin alcohol admiten 1 copa de vino con la comida (paso intermedio)
+    const copaComida = limiteAlcohol === 0 && dateStr <= '2026-12-31';
+    if (copaComida) limiteAlcohol = 1;
     const { kcal, prot } = this.targets(phase);
     const f = this.portionFactor();
     const scale = (c) => (f === 1 ? c : { ...c, kcal: Math.round(c.kcal * f / 10) * 10, prot: Math.round(c.prot * f) });
@@ -703,6 +706,7 @@ const Plan = {
       manana: SESSIONS.manana,
       avisos,
       limiteAlcohol,
+      copaComida,
       comidas,
       factorRaciones: f,
       reglas: especial ? REGLAS_DIA_ESPECIAL : [],

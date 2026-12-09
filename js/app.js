@@ -254,7 +254,7 @@ async function renderHoy() {
   document.getElementById('hoy-fase-objetivo').textContent = plan.phase.objetivo;
 
   // Checklist
-  const limTxt = plan.limiteAlcohol === null ? 'día especial, con cabeza' : (plan.limiteAlcohol === 0 ? 'hoy sin alcohol' : `máx. ${plan.limiteAlcohol}`);
+  const limTxt = plan.limiteAlcohol === null ? 'día especial, con cabeza' : (plan.copaComida ? 'día sin alcohol: solo 1 copa con la comida' : (plan.limiteAlcohol === 0 ? 'hoy sin alcohol' : `máx. ${plan.limiteAlcohol}`));
   const items = [
     ...(st.tieneMedicacion ? [{ id: 'losartan', label: `💊 ${Plan.profile.medicacion}`, ok: st.losartan, manual: true }] : []),
     { id: 'manana', label: '☀️ Rutina mañanera (10 min)', ok: st.mananaHecha, manual: true },
@@ -315,6 +315,9 @@ async function renderHoy() {
   if (lim === null) {
     estado.className = 'drink-status';
     estado.textContent = `Día especial: ${n} bebidas con alcohol. Agua entre copa y copa.`;
+  } else if (plan.copaComida) {
+    estado.className = `drink-status ${n > 1 ? 'bad' : 'ok'}`;
+    estado.textContent = n > 1 ? `Hoy era día sin alcohol (máx. 1 copa con la comida) y llevas ${n}.` : 'Día sin alcohol: como mucho 1 copa de vino con la comida. Por la noche, nada.';
   } else if (lim === 0) {
     estado.className = `drink-status ${n > 0 ? 'bad' : 'ok'}`;
     estado.textContent = n > 0 ? `Hoy tocaba sin alcohol y llevas ${n}. Mañana se vuelve al plan.` : 'Hoy toca día sin alcohol. Si apetece, 0,0.';
@@ -341,7 +344,7 @@ async function renderHoy() {
     <button class="week-day ${d.date === today ? 'today' : ''} ${weekDone[i] ? 'done' : ''}" data-goto-day="${d.date}">
       <span class="wd">${d.diaNombre.slice(0, 2)}</span>
       <span class="wi">${weekDone[i] ? typeIcon(weekDone[i].tipo) : (d.date < today ? '·' : typeIcon(d.session.tipo, d.especial))}</span>
-      <span class="wl">${d.limiteAlcohol === 0 ? '🚫🍺' : (d.limiteAlcohol === null ? '🎄' : `🍺≤${d.limiteAlcohol}`)}</span>
+      <span class="wl">${d.copaComida ? '🍷≤1' : d.limiteAlcohol === 0 ? '🚫🍺' : (d.limiteAlcohol === null ? '🎄' : `🍺≤${d.limiteAlcohol}`)}</span>
     </button>`).join('');
 }
 
