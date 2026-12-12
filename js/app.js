@@ -186,6 +186,32 @@ async function weekSessionsCount(dateStr) {
   return (await DB.getAll('sessions')).filter((x) => x.date >= mon && x.date <= sun && ['casa', 'gym', 'piscina'].includes(x.tipo)).length;
 }
 
+async function loadMenus() {
+  const all = await DB.getAll('settings');
+  Plan.menus = {};
+  all.filter((x) => String(x.id).startsWith('mcmenu-')).forEach((x) => { Plan.menus[x.mon] = x.d; });
+}
+
+async function importMacCiboMenu() {
+  let txt = '';
+  try { txt = await navigator.clipboard.readText(); } catch { /* sin permiso: lo pedimos a mano */ }
+  if (!txt || !txt.includes('MACCIBO-MENU:')) {
+    txt = prompt('Pega aquí el menú copiado en MacCibo (Semana → A Oscar Fit):') || '';
+  }
+  const m = txt.match(/MACCIBO-MENU:([A-Za-z0-9+/=]+)/);
+  if (!m) { showToast('No encuentro un menú de MacCibo copiado'); return; }
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(m[1]))));
+    await DB.put('settings', { id: `mcmenu-${data.mon}`, mon: data.mon, d: data.d });
+    await loadMenus();
+    const n = Object.keys(data.d).length;
+    showToast(`Menú de MacCibo cargado: ${n} comidas de la semana del ${parseLocalDate(data.mon).getDate()}`);
+    await renderHoy();
+  } catch {
+    showToast('El menú copiado no es válido');
+  }
+}
+
 async function saveProfile(profile) {
   await DB.put('profile', profile);
   Plan.profile = profile;
@@ -337,11 +363,11 @@ async function renderHoy() {
       const done = comidos.includes(c.momento);
       return `<div class="row meal-row ${done ? 'done' : ''}">
         <div class="meal-info">
-          <div class="meal-moment">${esc(c.momento)} <span class="muted">${c.kcal} kcal · ${c.prot} g</span></div>
+          <div class="meal-moment">${esc(c.momento)}${c.maccibo ? ' <span class="mc-tag">MacCibo</span>' : ''} <span class="muted">${c.kcal != null ? `${c.kcal} kcal · ${c.prot} g` : '¿kcal?'}</span></div>
           <div class="meal-desc">${esc(c.plato)}</div>
           ${c.extra ? `<div class="meal-extra">💪 ${esc(c.extra)}</div>` : ''}
         </div>
-        <button class="btn small ${done ? 'secondary' : ''}" data-plan-meal="${idx}">${done ? '✓' : 'Comido'}</button>
+        <button class="btn small ${done ? 'secondary' : ''}" data-plan-meal="${idx}">${done ? '✓' : (c.kcal == null ? 'Apuntar' : 'Comido')}</button>
       </div>`;
     }).join('');
   }
@@ -830,6 +856,16 @@ function wireEvents() {
       const plan = Plan.dayPlan(today);
       const c = plan.comidas[Number(t.dataset.planMeal)];
       const existing = (await byDate('meals', today)).find((m) => m.fromPlan && m.momento === c.momento);
+      if (!existing && c.kcal == null) {
+        // Plato libre (sin kcal): al formulario de Comida para completarlo
+        Router.go('comida');
+        setTimeout(() => {
+          document.getElementById('input-meal-momento').value = c.momento;
+          document.getElementById('input-meal-desc').value = c.plato;
+          document.getElementById('input-meal-kcal').focus();
+        }, 150);
+        return;
+      }
       if (existing) {
         await DB.delete('meals', existing.id);
       } else {
@@ -940,6 +976,7 @@ function wireEvents() {
   });
 
   on('btn-maccibo', 'click', openMacCibo);
+  on('btn-pegar-menu', 'click', importMacCiboMenu);
   on('mc-close', 'click', () => { document.getElementById('mc-modal').hidden = true; });
   on('mc-q', 'input', renderMacCiboList);
   document.getElementById('mc-modal').addEventListener('click', (e) => {
@@ -1254,6 +1291,7 @@ async function refreshAll() {
 document.addEventListener('DOMContentLoaded', async () => {
   const profile = await getProfile();
   await loadPlanState();
+  await loadMenus();
   wireEvents();
   if (!profile) document.body.classList.add('onboarding');
   Router.init();

@@ -645,6 +645,7 @@ const MENU_BASE_KCAL = 1950;
 
 const Plan = {
   profile: null,
+  menus: {}, // menús importados de MacCibo: { 'lunes YYYY-MM-DD': { '0c': {t, a, kcal, prot}, ... } }
   eleccion: {}, // { 'YYYY-MM-DD': 'casa' | 'piscina' | 'gym' | 'minimo' }  (por defecto casa)
   focos: {},    // { 'YYYY-MM-DD': 'A' | 'B' }  lo calcula la app alternando según lo que vas haciendo
 
@@ -735,6 +736,23 @@ const Plan = {
       SNACKS[1],
       { momento: 'Cena', ...m.cena }
     ].map(scale).map((c) => ({ ...c, extra: EXTRAS_PROTEINA[c.momento] || '' }));
+    // Menú propio hecho en MacCibo: sustituye comida y cena del menú genérico
+    const mm = this.menus[this.mondayOf(dateStr)];
+    const mi = (dow + 6) % 7;
+    if (mm && !especial) {
+      [['c', 'Comida', 2], ['n', 'Cena', 4]].forEach(([k, momento, pos]) => {
+        const x = mm[mi + k];
+        if (!x) return;
+        comidas[pos] = {
+          momento,
+          plato: x.a ? `${x.a} (${x.t})` : x.t,
+          kcal: x.kcal ?? null,
+          prot: x.prot ?? null,
+          extra: x.kcal ? EXTRAS_PROTEINA[momento] : 'Plato libre: al marcarlo, pon las kcal a mano',
+          maccibo: true
+        };
+      });
+    }
     const p = this.profile || {};
     const avisos = [];
     if (session.aviso) avisos.push(session.aviso);
