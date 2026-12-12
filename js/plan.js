@@ -395,6 +395,24 @@ const MENU_SEMANA = {
        cena: { plato: 'Consomé + tortilla francesa de 2 huevos o queso fresco batido con fruta', kcal: 320, prot: 25 } }
 };
 
+// Trucos para subir la proteína sin cambiar lo que se cocina en casa (se muestran bajo cada comida)
+const EXTRAS_PROTEINA = {
+  'Desayuno': '+ loncha gruesa de pavo o jamón, o un yogur griego (+8-10 g)',
+  'Media mañana': 'Cambia las nueces por jamón, cecina o un huevo cocido (+6-10 g)',
+  'Comida': 'Doble de segundo y menos pan, o una ensaladita con una lata de atún (+15-20 g)',
+  'Merienda': 'Que no falte: es la que más suma (25 g)',
+  'Cena': '3 huevos en vez de 2, o claras de bote en la tortilla (+6-10 g)',
+  'Picoteo': 'Jamón, mojama, berberechos, gambas o pulpo en vez de fuet o patatas (+5-10 g)'
+};
+
+const TRUCOS_PROTEINA = [
+  { t: 'Merienda fija: skyr o queso batido 0% (250 g)', g: '+25 g' },
+  { t: 'Desayuno: + loncha de pavo/jamón o yogur griego', g: '+8-10 g' },
+  { t: 'Comida: doble de segundo o + lata de atún', g: '+15-20 g' },
+  { t: 'Cena: 3 huevos o + claras de bote', g: '+6-10 g' },
+  { t: 'Picoteo: jamón, mojama, berberechos, gambas, pulpo', g: '+5-10 g' }
+];
+
 const SNACKS = [
   { momento: 'Media mañana', plato: 'Fruta + 20 g de nueces', kcal: 200, prot: 5 },
   { momento: 'Merienda', plato: 'Skyr o queso fresco batido 0% (250 g) + fruta', kcal: 220, prot: 25 }
@@ -418,7 +436,8 @@ const SHOPPING_LIST = [
     'Ternera magra para el cocido · 200 g',
     'Cordero magro o pollo para el asado · 300 g',
     'Higaditos (pollo o cordero) · 150 g',
-    'Jamón serrano en lonchas · 200 g'
+    'Jamón serrano en lonchas · 200 g',
+    'Pavo o jamón cocido en lonchas gruesas · 200 g (desayunos)'
   ] },
   { cat: 'Pescadería', items: [
     'Salmón · 150 g',
@@ -430,7 +449,8 @@ const SHOPPING_LIST = [
     'Huevos · 1 docena',
     'Leche desnatada · 2 L',
     'Skyr o yogur griego 0% · 1 kg',
-    'Queso fresco batido 0% · 1,5 kg'
+    'Queso fresco batido 0% · 1,5 kg',
+    'Claras de huevo pasteurizadas · 1 brik (tortillas y revueltos)'
   ] },
   { cat: 'Legumbres y despensa', items: [
     'Lentejas (secas 100 g o 1 bote)',
@@ -440,7 +460,8 @@ const SHOPPING_LIST = [
     'Arroz · 1 kg (dura varias semanas)',
     'Copos de avena · 500 g',
     'Pan integral · 1 hogaza (congela en rebanadas)',
-    'Atún al natural · 4 latas',
+    'Atún al natural · 6 latas',
+    'Berberechos o mejillones al natural · 2 latas (picoteo)',
     'Tomate triturado · 1 bote',
     'Consomé · 2 briks',
     'Nueces · 150 g',
@@ -713,7 +734,7 @@ const Plan = {
       { momento: 'Comida', ...m.comida },
       SNACKS[1],
       { momento: 'Cena', ...m.cena }
-    ].map(scale);
+    ].map(scale).map((c) => ({ ...c, extra: EXTRAS_PROTEINA[c.momento] || '' }));
     const p = this.profile || {};
     const avisos = [];
     if (session.aviso) avisos.push(session.aviso);
@@ -764,6 +785,8 @@ const Plan = {
   MENU_SEMANA,
   DESAYUNOS,
   SNACKS,
+  TRUCOS_PROTEINA,
+  EXTRAS_PROTEINA,
   DRINKS,
   DIAS
 };

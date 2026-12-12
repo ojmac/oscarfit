@@ -244,11 +244,12 @@ async function statusForDate(date) {
   const cumplido = sesionHecha && (plan.session.tipo !== 'minimo' || mananaHecha);
   const alcoholOk = plan.limiteAlcohol === null ? true : intake.drinks.alcoholicas <= plan.limiteAlcohol;
   const caminata45 = !!check.caminata45;
-  const protOk = intake.prot >= plan.prot * 0.9;
+  const protMin = Math.round(plan.prot * 0.86 / 5) * 5; // 140 → 120: lo mínimo para que valga
+  const protOk = intake.prot >= protMin;
   return {
     plan, check, sesiones, mananaHecha, intake, agua,
     losartan: !!check.losartan,
-    sesionHecha, cumplido, alcoholOk, protOk, caminata45,
+    sesionHecha, cumplido, alcoholOk, protOk, protMin, caminata45,
     tieneMedicacion: !!(Plan.profile && Plan.profile.medicacion),
     perfecto: (!(Plan.profile && Plan.profile.medicacion) || !!check.losartan) && cumplido && alcoholOk
   };
@@ -296,7 +297,7 @@ async function renderHoy() {
     { id: 'entreno', label: `${Plan.LUGARES[plan.lugar] ? Plan.LUGARES[plan.lugar].icon : '🎄'} ${plan.session.nombre}`, ok: st.sesionHecha },
     { id: 'caminata45', label: '🚶 Caminata de 45 min (+1 🍺 al cupo si además entrenas)', ok: st.caminata45, manual: true },
     { id: 'alcohol', label: `🍺 Hoy ${st.intake.drinks.alcoholicas} · ${limTxt}`, ok: st.alcoholOk && semanaOk, bad: !st.alcoholOk || !semanaOk },
-    { id: 'prot', label: `🥩 Proteína ${st.intake.prot} / ${plan.prot} g`, ok: st.protOk },
+    { id: 'prot', label: `🥩 Proteína ${st.intake.prot} g (ideal ${st.protMin}-${plan.prot})`, ok: st.protOk },
     { id: 'agua', label: `💧 Agua ${st.agua} / 8 vasos`, ok: st.agua >= 8 }
   ];
   document.getElementById('hoy-checklist').innerHTML = items.map((i) => `
@@ -338,6 +339,7 @@ async function renderHoy() {
         <div class="meal-info">
           <div class="meal-moment">${esc(c.momento)} <span class="muted">${c.kcal} kcal · ${c.prot} g</span></div>
           <div class="meal-desc">${esc(c.plato)}</div>
+          ${c.extra ? `<div class="meal-extra">💪 ${esc(c.extra)}</div>` : ''}
         </div>
         <button class="btn small ${done ? 'secondary' : ''}" data-plan-meal="${idx}">${done ? '✓' : 'Comido'}</button>
       </div>`;
@@ -435,6 +437,10 @@ async function renderComida() {
       ? `<tr class="${d.date === today ? 'today' : ''}"><td>${d.diaNombre.slice(0, 3)}</td><td colspan="2">🎄 Día especial</td></tr>`
       : `<tr class="${d.date === today ? 'today' : ''}"><td>${d.diaNombre.slice(0, 3)}</td><td>${esc(d.comidas[2].plato)}</td><td>${esc(d.comidas[4].plato)}</td></tr>`).join('')}
     </tbody>`;
+  const faltan = Math.max(0, plan.prot - intake.prot);
+  document.getElementById('comida-trucos').innerHTML =
+    `<div class="stat-label" style="margin-bottom:8px;">Ideal: 120-140 g al día. ${faltan ? `Hoy te faltan ${faltan} g.` : 'Hoy ya has llegado ✅'}</div>` +
+    Plan.TRUCOS_PROTEINA.map((x) => `<div class="row"><span>${esc(x.t)}</span><span class="pill ok">${x.g}</span></div>`).join('');
   document.getElementById('comida-desayunos').innerHTML =
     '<b>Desayunos (rotan):</b> ' + Object.values(Plan.DESAYUNOS).map((d) => esc(d.plato)).join(' · ') +
     '<br><b>Tentempiés:</b> ' + Plan.SNACKS.map((s) => `${esc(s.momento)}: ${esc(s.plato)}`).join(' · ');
