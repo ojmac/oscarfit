@@ -135,6 +135,7 @@
           <option>Tapas / picoteo</option>
           <option>Comida especial / exceso</option>
         </select>
+        <button class="btn secondary" id="btn-maccibo" style="width:100%;margin-bottom:10px;">🍽️ Elegir plato de MacCibo</button>
         <label for="input-meal-desc">¿Qué has comido?</label>
         <input type="text" id="input-meal-desc" placeholder="Ej. Lentejas con verduras y ensalada">
         <div class="grid-2">
@@ -430,6 +431,17 @@
     <button class="nav-item" data-section="ajustes"><span class="icon">⚙️</span>Ajustes</button>
   </nav>
 
+</div>
+
+<div class="modal" id="mc-modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head"><b>Platos de MacCibo</b><button class="icon-btn" id="mc-close">✕</button></div>
+    <input type="search" id="mc-q" placeholder="Buscar plato…">
+    <div class="mc-porcion">Cantidad:
+      <button class="mc-f" data-f="0.5">½</button><button class="mc-f active" data-f="1">1 ración</button><button class="mc-f" data-f="1.5">1½</button><button class="mc-f" data-f="2">2</button>
+    </div>
+    <div class="row-list" id="mc-list"><div class="placeholder">Cargando…</div></div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>

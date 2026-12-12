@@ -468,6 +468,41 @@ async function renderCompra() {
   document.getElementById('compra-progreso').textContent = `${checked.size} de ${total} cosas en el carro`;
 }
 
+/* ---------------- MACCIBO (recetario de diario) ---------------- */
+
+const MACCIBO_URL = 'https://ojmac.github.io/maccibo/recetas.json';
+let mcRecetas = null;
+let mcFactor = 1;
+
+async function loadMacCibo() {
+  if (mcRecetas) return mcRecetas;
+  const res = await fetch(MACCIBO_URL, { cache: 'no-cache' });
+  const data = await res.json();
+  mcRecetas = data.recetas.filter((r) => r.kcal).sort((a, b) => (a.apodo || a.titulo).localeCompare(b.apodo || b.titulo, 'es'));
+  return mcRecetas;
+}
+
+function renderMacCiboList() {
+  const q = document.getElementById('mc-q').value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const list = (mcRecetas || []).filter((r) => !q || `${r.apodo || ''} ${r.titulo}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q));
+  document.getElementById('mc-list').innerHTML = list.length ? list.map((r) => `
+    <button class="row mc-row" data-mc="${esc(r.id)}">
+      <span class="meal-info"><span class="meal-moment">${esc(r.apodo || r.titulo)}</span>
+      <span class="meal-desc">${r.apodo ? esc(r.titulo) + ' · ' : ''}${Math.round(r.kcal * mcFactor)} kcal · ${Math.round(r.prot * mcFactor)} g${r.porcion ? ` (${esc(r.porcion)})` : ''}</span></span>
+    </button>`).join('') : '<div class="placeholder">Nada con eso.</div>';
+}
+
+async function openMacCibo() {
+  const modal = document.getElementById('mc-modal');
+  modal.hidden = false;
+  try {
+    await loadMacCibo();
+    renderMacCiboList();
+  } catch {
+    document.getElementById('mc-list').innerHTML = '<div class="placeholder">No se pudo cargar MacCibo. ¿Hay conexión?</div>';
+  }
+}
+
 /* ---------------- ENTRENO ---------------- */
 
 let entrenoDate = null;
@@ -901,6 +936,29 @@ function wireEvents() {
       prev.style.display = 'block';
     } catch {
       showToast('No se pudo leer la foto');
+    }
+  });
+
+  on('btn-maccibo', 'click', openMacCibo);
+  on('mc-close', 'click', () => { document.getElementById('mc-modal').hidden = true; });
+  on('mc-q', 'input', renderMacCiboList);
+  document.getElementById('mc-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'mc-modal') e.target.hidden = true;
+    const f = e.target.closest('[data-f]');
+    if (f) {
+      mcFactor = Number(f.dataset.f);
+      document.querySelectorAll('.mc-f').forEach((b) => b.classList.toggle('active', b === f));
+      renderMacCiboList();
+    }
+    const row = e.target.closest('[data-mc]');
+    if (row) {
+      const r = mcRecetas.find((x) => x.id === row.dataset.mc);
+      const cant = mcFactor === 1 ? '' : ` (×${String(mcFactor).replace('.', ',')})`;
+      document.getElementById('input-meal-desc').value = (r.apodo ? r.titulo : r.titulo) + cant;
+      document.getElementById('input-meal-kcal').value = Math.round(r.kcal * mcFactor);
+      document.getElementById('input-meal-prot').value = Math.round(r.prot * mcFactor);
+      document.getElementById('mc-modal').hidden = true;
+      showToast('Revisa y pulsa Guardar');
     }
   });
 
