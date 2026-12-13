@@ -643,6 +643,49 @@ const PHASES = [
 
 const MENU_BASE_KCAL = 1950;
 
+/* ---------------- EJERCICIO REAL ----------------
+   El objetivo del día es la base SIN deporte; lo que hagas se suma ese día.
+   Kcal NETAS (por encima de lo que gastarías en reposo): (MET − 1) × kg × horas,
+   o por distancia cuando la hay (más fiable). Solo se suma un % (las estimaciones se pasan). */
+
+const EJERCICIO = {
+  margenFijo: 200,     // lo que los objetivos fijos de cada fase daban ya por hecho de actividad
+  factorActividad: 1.25, // objetivo calculado: vida normal sin deporte (antes 1,45 con deporte incluido)
+  pctSumar: 0.75,      // % de las kcal de ejercicio que se suma al objetivo
+  kcalKgKm: { caminar: 0.5, caminarRapido: 0.6, correr: 0.95, nadar: 2.5 },
+  zancadaPorCm: 0.43   // longitud del paso ≈ 0,43 × altura (1,80 m → 77 cm)
+};
+
+const ACTIVIDADES = {
+  pasos:         { label: 'Pasos del día (podómetro)', icon: '👣', met: 3.5, porKm: 'caminar', porPasos: true },
+  caminar:       { label: 'Caminar', icon: '🚶', met: 3.5, porKm: 'caminar' },
+  caminarRapido: { label: 'Caminar rápido / cuestas', icon: '🥾', met: 4.5, porKm: 'caminarRapido' },
+  correr:        { label: 'Correr', icon: '🏃', met: 8.5, porKm: 'correr' },
+  nadar:         { label: 'Nadar', icon: '🏊', met: 6.5, porKm: 'nadar' },
+  bici:          { label: 'Bici', icon: '🚴', met: 6.5 },
+  calistenia:    { label: 'Calistenia / casa', icon: '🤸', met: 4.5 },
+  pesas:         { label: 'Gimnasio / pesas', icon: '🏋️', met: 5 },
+  deporte:       { label: 'Pádel / otro deporte', icon: '🎾', met: 6.5 },
+  otro:          { label: 'Otro (kcal a mano)', icon: '✍️', met: 0 }
+};
+
+// Equivalencia de las sesiones del plan
+const SESION_A_ACTIVIDAD = { gym: 'pesas', casa: 'calistenia', piscina: 'nadar', caminar: 'caminarRapido', minimo: 'caminar' };
+
+// kcal netas de una actividad. km para caminar/correr, metros para nadar (si los hay mandan sobre los minutos)
+function kmDePasos(pasos, alturaM) {
+  return Math.round(((pasos || 0) * EJERCICIO.zancadaPorCm * (alturaM || 1.75)) / 10) / 100;
+}
+
+function kcalNetas(tipo, { minutos = 0, km = 0, metros = 0, kcal = 0 } = {}, kg = 85) {
+  const a = ACTIVIDADES[tipo];
+  if (!a) return 0;
+  if (tipo === 'otro') return Math.round(kcal || 0);
+  const dist = a.porKm === 'nadar' ? (metros || 0) / 1000 : (km || 0);
+  if (a.porKm && dist > 0) return Math.round(EJERCICIO.kcalKgKm[a.porKm] * kg * dist);
+  return Math.round((a.met - 1) * kg * ((minutos || 0) / 60));
+}
+
 const Plan = {
   profile: null,
   menus: {}, // menús importados de MacCibo: { 'lunes YYYY-MM-DD': { '0c': {t, a, kcal, prot}, ... } }
@@ -686,17 +729,21 @@ const Plan = {
     return PHASES.find((p) => dateStr >= p.desde && dateStr <= p.hasta) || PHASES[PHASES.length - 1];
   },
 
-  // Objetivos de kcal/proteína: fijos (plan de Oscar) o calculados por persona (Mifflin-St Jeor × 1,45)
+  // Objetivos de kcal/proteína: fijos (plan de Oscar) o calculados por persona (Mifflin-St Jeor).
+  // kcal = con actividad media (para escalar menús); kcalBase = día sin deporte (lo que usa el día a día)
   targets(phase) {
     const p = this.profile;
-    if (!p || p.objetivosFijos || !p.edad || !p.pesoInicial || !p.altura) return { kcal: phase.kcal, prot: phase.prot };
+    if (!p || p.objetivosFijos || !p.edad || !p.pesoInicial || !p.altura) {
+      return { kcal: phase.kcal, kcalBase: phase.kcal - EJERCICIO.margenFijo, prot: phase.prot };
+    }
     const bmr = 10 * p.pesoInicial + 6.25 * p.altura * 100 - 5 * p.edad + (p.sexo === 'm' ? -161 : 5);
     const tdee = bmr * 1.45;
     const factor = { f1: 0.92, f2: 1, f3: 0.8, f4: 0.95 }[phase.id] ?? 1; // déficit máx. 20 %
     const min = p.sexo === 'm' ? 1500 : 1700;
     const kcal = Math.max(min, Math.round((tdee * factor) / 50) * 50);
+    const kcalBase = Math.max(min, Math.round((bmr * EJERCICIO.factorActividad * factor) / 50) * 50);
     const prot = Math.round((1.8 * (p.pesoObjetivo || p.pesoInicial)) / 5) * 5;
-    return { kcal, prot };
+    return { kcal, kcalBase, prot };
   },
 
   // Factor para escalar las raciones del menú base (pensado para ~1.950 kcal)
@@ -725,7 +772,7 @@ const Plan = {
       Object.keys(this.LUGARES).map((l) => [l, SESSIONS[this.sessionIdFor(phase, dateStr, l)]])
     );
     const limiteAlcohol = especial ? null : phase.maxDia; // máximo por día; el control real es el cupo semanal
-    const { kcal, prot } = this.targets(phase);
+    const { kcalBase: kcal, prot } = this.targets(phase);
     const f = this.portionFactor();
     const scale = (c) => (f === 1 ? c : { ...c, kcal: Math.round(c.kcal * f / 10) * 10, prot: Math.round(c.prot * f) });
     const m = MENU_SEMANA[dow];
@@ -798,6 +845,11 @@ const Plan = {
 
   SESSIONS,
   PHASES,
+  EJERCICIO,
+  ACTIVIDADES,
+  SESION_A_ACTIVIDAD,
+  kcalNetas,
+  kmDePasos,
   SHOPPING_LIST,
   howTo,
   MENU_SEMANA,

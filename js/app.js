@@ -290,11 +290,48 @@ async function hasAnyRecord(date) {
   return !!(c && c.losartan);
 }
 
+// Ejercicio real del día: sesiones del plan + natación extra + actividades libres (kcal netas)
+async function exerciseForDate(date) {
+  const profile = Plan.profile || await getProfile();
+  const kg = Number(profile ? await latestWeight(profile) : 0) || 85;
+  const items = [];
+  (await sessionsForDate(date)).filter((s) => s.tipo !== 'manana').forEach((s) => {
+    const tipo = Plan.SESION_A_ACTIVIDAD[s.tipo];
+    if (!tipo) return;
+    const minutos = s.minutos || (Plan.SESSIONS[s.sessionId] || {}).duracion || 0;
+    items.push({ icon: Plan.ACTIVIDADES[tipo].icon, txt: s.nombre, detalle: [s.metros ? `${s.metros} m` : '', minutos ? `${minutos} min` : ''].filter(Boolean).join(' · '), kcal: Plan.kcalNetas(tipo, { minutos, metros: s.metros }, kg) });
+  });
+  (await byDate('swimWorkouts', date)).filter((w) => w.tipo === 'extra').forEach((w) => {
+    items.push({ icon: '🏊', txt: 'Natación extra', detalle: `${w.metros} m`, kcal: Plan.kcalNetas('nadar', { metros: w.metros }, kg) });
+  });
+  (await byDate('activities', date)).sort((a, b) => a.ts - b.ts).forEach((a) => {
+    const info = Plan.ACTIVIDADES[a.tipo] || Plan.ACTIVIDADES.otro;
+    items.push({ id: a.id, icon: info.icon, txt: a.desc || info.label, detalle: [a.pasos ? `${a.pasos.toLocaleString('es-ES')} pasos` : '', a.km ? `${a.km} km` : '', a.metros ? `${a.metros} m` : '', a.minutos ? `${a.minutos} min` : ''].filter(Boolean).join(' · '), kcal: a.kcal });
+  });
+  const total = items.reduce((t, i) => t + (i.kcal || 0), 0);
+  const extra = Math.round((total * Plan.EJERCICIO.pctSumar) / 10) * 10;
+  return { items, total, extra, kg };
+}
+
+// Objetivo real del día = base sin deporte + lo que hayas entrenado
+async function targetForDate(date) {
+  const plan = Plan.dayPlan(date);
+  const ex = await exerciseForDate(date);
+  return { plan, ex, base: plan.kcal, kcal: plan.kcal + ex.extra };
+}
+
+function textoObjetivo(t) {
+  const pctTxt = Math.round(Plan.EJERCICIO.pctSumar * 100);
+  return t.ex.extra
+    ? `Objetivo: ${t.base} base + ${t.ex.extra} por ejercicio (${pctTxt} % de ${t.ex.total} kcal) = ${t.kcal} kcal.`
+    : `Objetivo base sin deporte: ${t.base} kcal. Lo que entrenes hoy se suma aquí.`;
+}
+
 async function addMeal(meal) {
   await DB.add('meals', { date: todayStr(), ts: Date.now(), ...meal });
 }
 
-window.AppData = { weekAlcohol, getProfile, intakeForDate, drinksForDate, statusForDate, sessionsForDate, latestWeight, latestWaist, addMeal, hasAnyRecord };
+window.AppData = { exerciseForDate, targetForDate, weekAlcohol, getProfile, intakeForDate, drinksForDate, statusForDate, sessionsForDate, latestWeight, latestWaist, addMeal, hasAnyRecord };
 
 /* ---------------- HOY ---------------- */
 
@@ -428,16 +465,17 @@ async function renderComida() {
   const today = todayStr();
   const plan = Plan.dayPlan(today);
   const intake = await intakeForDate(today);
+  const obj = await targetForDate(today);
 
-  document.getElementById('comida-kcal-txt').textContent = `${intake.kcal} / ${plan.kcal} kcal`;
+  document.getElementById('comida-kcal-txt').textContent = `${intake.kcal} / ${obj.kcal} kcal`;
   const kb = document.getElementById('comida-kcal-bar');
-  kb.style.width = `${pct(intake.kcal, plan.kcal)}%`;
-  kb.classList.toggle('over', intake.kcal > plan.kcal);
+  kb.style.width = `${pct(intake.kcal, obj.kcal)}%`;
+  kb.classList.toggle('over', intake.kcal > obj.kcal);
   document.getElementById('comida-prot-txt').textContent = `${intake.prot} / ${plan.prot} g`;
   document.getElementById('comida-prot-bar').style.width = `${pct(intake.prot, plan.prot)}%`;
-  document.getElementById('comida-bebidas-kcal').textContent = intake.kcalBebida
-    ? `Incluye ${intake.kcalBebida} kcal de bebidas. Quedan ${Math.max(0, plan.kcal - intake.kcal)} kcal.`
-    : `Quedan ${Math.max(0, plan.kcal - intake.kcal)} kcal.`;
+  const quedan = `Quedan ${Math.max(0, obj.kcal - intake.kcal)} kcal.`;
+  document.getElementById('comida-bebidas-kcal').textContent =
+    (intake.kcalBebida ? `Incluye ${intake.kcalBebida} kcal de bebidas. ${quedan}` : quedan) + ' ' + textoObjetivo(obj);
 
   const lista = document.getElementById('comida-lista');
   const meals = intake.meals.sort((a, b) => a.ts - b.ts);
@@ -537,9 +575,65 @@ async function getExerciseProgress(date) {
   return (await DB.get('settings', `ses-${date}`)) || { id: `ses-${date}`, done: [] };
 }
 
+async function renderActividad() {
+  const sel = document.getElementById('act-tipo');
+  if (sel && !sel.options.length) {
+    sel.innerHTML = Object.entries(Plan.ACTIVIDADES).map(([k, a]) => `<option value="${k}">${a.icon} ${esc(a.label)}</option>`).join('');
+  }
+  actualizarFormActividad();
+  const ex = await exerciseForDate(todayStr());
+  document.getElementById('act-resumen').textContent = ex.total
+    ? `Hoy: ${ex.total} kcal netas de ejercicio → +${ex.extra} kcal a tu objetivo de comida (el ${Math.round(Plan.EJERCICIO.pctSumar * 100)} %).`
+    : 'Hoy aún no hay ejercicio registrado. Lo que apuntes aquí (y las sesiones del plan) se suma a tus kcal del día. Si apuntas los pasos del podómetro, no apuntes además el paseo.';
+  document.getElementById('act-lista').innerHTML = ex.items.map((i) => `
+    <div class="row"><span>${i.icon} ${esc(i.txt)}${i.detalle ? ` <span class="muted">${esc(i.detalle)}</span>` : ''}</span>
+    <span class="muted">${i.kcal} kcal${i.id ? ` <button class="icon-btn" data-del-act="${i.id}">✕</button>` : ''}</span></div>`).join('');
+}
+
+// Ajusta el formulario al tipo elegido y muestra la estimación en vivo
+function actualizarFormActividad() {
+  const tipo = document.getElementById('act-tipo').value || 'caminar';
+  const a = Plan.ACTIVIDADES[tipo];
+  const esOtro = tipo === 'otro';
+  const dist = a.porPasos ? 'pasos' : a.porKm ? (a.porKm === 'nadar' ? 'metros' : 'km') : null;
+  document.getElementById('act-dist-wrap').style.display = dist ? '' : 'none';
+  document.getElementById('act-dist').placeholder = { pasos: 'Pasos (ej. 7000)', metros: 'Metros (ej. 2000)', km: 'Km (ej. 6)' }[dist] || '';
+  document.getElementById('act-min').style.display = esOtro || a.porPasos ? 'none' : '';
+  document.getElementById('act-kcal').style.display = esOtro ? '' : 'none';
+  const v = leerFormActividad();
+  const kg = actividadKg || 85;
+  const kcal = Plan.kcalNetas(v.tipo, v, kg);
+  document.getElementById('act-estimacion').textContent = kcal ? `≈ ${kcal} kcal netas${v.pasos ? ` (${v.km} km)` : ''}` : (dist ? 'Pon la distancia o los minutos' : 'Pon los minutos');
+}
+
+function leerFormActividad() {
+  const tipo = document.getElementById('act-tipo').value || 'caminar';
+  const num = (id) => parseFloat(String(document.getElementById(id).value).replace(',', '.')) || 0;
+  const d = num('act-dist');
+  const a = Plan.ACTIVIDADES[tipo];
+  const porKm = a.porKm;
+  if (a.porPasos) {
+    const pasos = Math.round(d);
+    const alt = (Plan.profile && Plan.profile.altura) || 1.75;
+    return { tipo, pasos, minutos: 0, km: Plan.kmDePasos(pasos, alt), metros: 0, kcal: 0 };
+  }
+  return {
+    tipo,
+    minutos: Math.round(num('act-min')),
+    km: porKm && porKm !== 'nadar' ? d : 0,
+    metros: porKm === 'nadar' ? Math.round(d) : 0,
+    kcal: Math.round(num('act-kcal'))
+  };
+}
+
+let actividadKg = null;
+
 async function renderEntreno() {
   const today = todayStr();
   if (!entrenoDate) entrenoDate = today;
+  const prof = Plan.profile || await getProfile();
+  actividadKg = Number(prof ? await latestWeight(prof) : 0) || 85;
+  await renderActividad();
   const week = Plan.weekPlan(entrenoDate);
   document.getElementById('entreno-dias').innerHTML = week.map((d) => `
     <button class="day-chip ${d.date === entrenoDate ? 'active' : ''} ${d.date === today ? 'today' : ''}" data-entreno-dia="${d.date}">
@@ -710,7 +804,7 @@ async function renderProgreso() {
     const intake = await intakeForDate(d);
     kLabels.push(d.slice(8));
     kData.push(intake.kcal);
-    kTarget.push(Plan.dayPlan(d).kcal);
+    kTarget.push((await targetForDate(d)).kcal);
   }
   renderChart('chart-kcal', 'bar', kLabels, [
     { type: 'bar', label: 'kcal', data: kData, backgroundColor: kData.map((v, i) => v > kTarget[i] ? '#f87171' : '#38bdf8') },
@@ -751,7 +845,7 @@ async function renderAjustes() {
   document.getElementById('cfg-notas').value = p.notasSalud || '';
   const f3 = Plan.targets(Plan.PHASES.find((x) => x.id === 'f3'));
   const hoy = Plan.dayPlan(todayStr());
-  document.getElementById('cfg-objetivos').textContent = `Objetivo hoy: ${hoy.kcal} kcal · ${hoy.prot} g proteína. En enero (Fase 3): ${f3.kcal} kcal.`;
+  document.getElementById('cfg-objetivos').textContent = `Objetivo base hoy (sin deporte): ${hoy.kcal} kcal · ${hoy.prot} g proteína. En enero (Fase 3): ${f3.kcalBase} kcal. Lo que entrenes se suma cada día (el ${Math.round(Plan.EJERCICIO.pctSumar * 100)} % de las kcal netas).`;
   document.getElementById('cfg-altura').value = p.altura;
   document.getElementById('cfg-fecha').value = p.fechaInicio;
   document.getElementById('cfg-peso-ini').value = p.pesoInicial;
@@ -810,7 +904,7 @@ function wireEvents() {
 
   // --- Delegación de clics ---
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-check],[data-plan-meal],[data-drink],[data-del-drink],[data-del-meal],[data-goto-day],[data-entreno-dia],[data-lugar]');
+    const t = e.target.closest('[data-check],[data-plan-meal],[data-drink],[data-del-drink],[data-del-meal],[data-del-act],[data-goto-day],[data-entreno-dia],[data-lugar]');
     if (!t) return;
     const today = todayStr();
 
@@ -897,6 +991,11 @@ function wireEvents() {
     if (t.dataset.delMeal) {
       await DB.delete('meals', Number(t.dataset.delMeal));
       await renderComida();
+    }
+
+    if (t.dataset.delAct) {
+      await DB.delete('activities', Number(t.dataset.delAct));
+      await renderActividad();
     }
 
     if (t.dataset.gotoDay) {
@@ -1074,6 +1173,21 @@ function wireEvents() {
     if (rec.hombro !== null && rec.hombro >= 4) showToast('Hombro a ' + rec.hombro + '/10: la próxima, más braza y espalda');
     await renderEntreno();
     await checkAchievementsNow();
+    updateLevelBadge();
+  });
+
+  // --- Actividad extra (paseos, bici, deporte…) ---
+  ['act-tipo', 'act-min', 'act-dist', 'act-kcal'].forEach((id) => on(id, 'input', actualizarFormActividad));
+  on('act-tipo', 'change', actualizarFormActividad);
+  on('btn-guardar-act', 'click', async () => {
+    const v = leerFormActividad();
+    const kcal = Plan.kcalNetas(v.tipo, v, actividadKg || 85);
+    if (!kcal) return showToast(v.tipo === 'otro' ? 'Pon las kcal' : 'Pon los minutos o la distancia');
+    await DB.add('activities', { date: todayStr(), ts: Date.now(), ...v, kcal });
+    ['act-min', 'act-dist', 'act-kcal'].forEach((id) => { document.getElementById(id).value = ''; });
+    if (v.tipo !== 'otro') await Gamification.addXP(Math.min(60, Math.round(kcal / 10)), 'Actividad');
+    showToast(`+${kcal} kcal de ejercicio`);
+    await renderActividad();
     updateLevelBadge();
   });
 

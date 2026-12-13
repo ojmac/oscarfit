@@ -239,6 +239,21 @@
       </div>
 
       <div class="card">
+        <h3>Actividad extra</h3>
+        <div class="stat-label" id="act-resumen" style="margin-bottom:8px;"></div>
+        <div class="row-list" id="act-lista" style="margin-bottom:10px;"></div>
+        <label for="act-tipo">Qué has hecho</label>
+        <select id="act-tipo"></select>
+        <div class="inline-row">
+          <input type="number" id="act-min" inputmode="numeric" placeholder="Minutos">
+          <span id="act-dist-wrap" style="flex:1;display:flex;"><input type="text" id="act-dist" inputmode="decimal" placeholder="Km (ej. 6)" style="flex:1;"></span>
+          <input type="number" id="act-kcal" inputmode="numeric" placeholder="kcal" style="display:none;">
+          <button class="btn" id="btn-guardar-act">+</button>
+        </div>
+        <div class="stat-label" id="act-estimacion"></div>
+      </div>
+
+      <div class="card">
         <h3>Registro libre</h3>
         <label for="input-swim-metros">Natación extra (metros)</label>
         <div class="inline-row">

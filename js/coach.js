@@ -33,7 +33,9 @@ async function buildContextSummary() {
   if (profile.notasSalud) salud.push(profile.notasSalud);
   lines.push(`SALUD: ${salud.length ? salud.join('; ').replace(/\.+$/, '') : 'nada relevante indicado'}.`);
   lines.push(`ACTUAL: peso ${peso} kg, cintura ${cintura} cm (cintura/altura ${(cintura / (profile.altura * 100)).toFixed(2)}).`);
-  lines.push(`FASE: ${plan.phase.nombre} (${plan.phase.desde} a ${plan.phase.hasta}). ${plan.phase.objetivo} Objetivo diario: ${plan.kcal} kcal, ${plan.prot} g proteína.`);
+  const ex = await AppData.exerciseForDate(today);
+  lines.push(`FASE: ${plan.phase.nombre} (${plan.phase.desde} a ${plan.phase.hasta}). ${plan.phase.objetivo} Objetivo diario base (sin deporte): ${plan.kcal} kcal, ${plan.prot} g proteína. El ejercicio real se suma cada día (${Math.round(Plan.EJERCICIO.pctSumar * 100)} % de las kcal netas).`);
+  lines.push(`EJERCICIO HOY: ${ex.items.length ? ex.items.map((i) => `${i.txt}${i.detalle ? ' ' + i.detalle : ''} (${i.kcal} kcal netas)`).join(' | ') : 'nada registrado'} → objetivo de hoy ${plan.kcal + ex.extra} kcal.`);
 
   const st = await AppData.statusForDate(today);
   const wa = await AppData.weekAlcohol(today);

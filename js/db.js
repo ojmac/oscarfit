@@ -1,7 +1,7 @@
 /* db.js — Capa de acceso a datos con IndexedDB para Oscar Fit 78 */
 
 const DB_NAME = 'oscarfit78';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 const STORES = [
   { name: 'profile', keyPath: 'id' },
@@ -18,7 +18,8 @@ const STORES = [
   { name: 'gamification', keyPath: 'id' },
   { name: 'settings', keyPath: 'id' },
   { name: 'sessions', keyPath: 'id', autoIncrement: true, indexes: ['date'] },
-  { name: 'checklist', keyPath: 'date' }
+  { name: 'checklist', keyPath: 'date' },
+  { name: 'activities', keyPath: 'id', autoIncrement: true, indexes: ['date'] }
 ];
 
 let dbInstance = null;
