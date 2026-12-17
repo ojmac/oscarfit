@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oscarfit-v12';
+const CACHE_NAME = 'oscarfit-v13';
 const ASSETS = [
   './',
   './index.html',

@@ -798,17 +798,27 @@ async function renderProgreso() {
     { label: 'Objetivo', data: waist.map(() => profile.cinturaObjetivo), borderColor: '#4ade80', borderDash: [5, 5], pointRadius: 0, fill: false }
   ]);
 
-  const kLabels = [], kData = [], kTarget = [];
+  const kLabels = [], kData = [], kTarget = [], pData = [], pTarget = [], pMin = [];
   for (let i = 13; i >= 0; i--) {
     const d = addDays(today, -i);
     const intake = await intakeForDate(d);
+    const tgt = await targetForDate(d);
     kLabels.push(d.slice(8));
     kData.push(intake.kcal);
-    kTarget.push((await targetForDate(d)).kcal);
+    kTarget.push(tgt.kcal);
+    pData.push(intake.prot);
+    pTarget.push(tgt.plan.prot);
+    pMin.push(Math.round(tgt.plan.prot * 0.86 / 5) * 5);
   }
   renderChart('chart-kcal', 'bar', kLabels, [
     { type: 'bar', label: 'kcal', data: kData, backgroundColor: kData.map((v, i) => v > kTarget[i] ? '#f87171' : '#38bdf8') },
     { type: 'line', label: 'Objetivo', data: kTarget, borderColor: '#4ade80', borderDash: [5, 5], pointRadius: 0 }
+  ]);
+
+  renderChart('chart-prot', 'bar', kLabels, [
+    { type: 'bar', label: 'Proteína (g)', data: pData, backgroundColor: pData.map((v, i) => v >= pTarget[i] ? '#4ade80' : (v >= pMin[i] ? '#38bdf8' : '#f87171')) },
+    { type: 'line', label: 'Objetivo', data: pTarget, borderColor: '#4ade80', borderDash: [5, 5], pointRadius: 0 },
+    { type: 'line', label: 'Mínimo', data: pMin, borderColor: '#fbbf24', borderDash: [2, 4], pointRadius: 0 }
   ]);
 
   const drinksAll = (await DB.getAll('beers')).filter((d) => drinkInfo(d).alcohol);
